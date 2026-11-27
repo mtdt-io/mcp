@@ -83,6 +83,9 @@ submission. Then submit the draft; publication is a separate action after approv
 
 ## Claude connector directory
 
+Published 2026-11-27 with the Community label. Permanent listing URL (slug fixed):
+<https://claude.ai/directory/connectors/mtdt-io-salesforce-devops-platform>.
+
 Open [Directory management](https://claude.ai/directory/manage), select Submit new → MCP
 connector and use `publishing/claude-connector.json` as copyable form inputs. It is a worksheet,
 not an API request or an import schema. Tools sync from the hosted server. Pick the portal's
