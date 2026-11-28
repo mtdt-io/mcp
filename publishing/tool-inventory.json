@@ -1,8 +1,8 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-11-27T00:12:05Z",
-    "source": "tools/list of mtdt-backend/mcp built at 4bc55010 (develop-local, release 2026-11-27 candidate, 25 tools); test-snapshots/tools-list.json at that head predates 4ace7f1d",
+    "observedAt": "2026-11-28T13:45:00Z",
+    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at b461bb43 (develop-local, release 2026-11-28 candidate, 25 tools); byte-identical to the local server tools/list by test-handshake-inproc.mjs",
     "live": false
   },
   "tools": [
@@ -237,6 +237,7 @@
           },
           "supersede": {
             "description": "Explicit open draft IDs to replace. Full mode only; use the supersedable list from the dry run after reviewing replacement.",
+            "maxItems": 100,
             "type": "array",
             "items": {
               "type": "integer",
@@ -1040,7 +1041,7 @@
     {
       "name": "create_deployment",
       "title": "Create Deployment",
-      "description": "Create a deployment draft from a source (org, git repo, metadata backup or archive) to a target org; nothing is deployed yet. Optionally pass project_id plus work_item_ids to attach existing open cards in the same call. Returns the get_deployment card of the new deployment. A late link failure returns error=work_item_link_failed with the card and confirmed/unconfirmed IDs: the deployment EXISTS, so inspect it and finish linking in the UI; do not repeat creation. Source can be an org, repo, metadata backup, or archive. Exactly one of from_org_id, from_repo_id, from_backup_id, or from_archive_id must be specified. Target must be an org. An archive source is unpacked in the background and ALL its components get selected: call get_deployment until ready is true, then check_deployment / validate_deployment by deployment_id. Optionally pass caption (short title) and description (release note — its plain text becomes the git commit message on a push-to-git deploy and is appended to approval requests); the description can be changed later with update_deployment. A backup source must be a FINISHED backup that has an archive — otherwise it returns { error:\"backup_not_usable\", reason } and creates NO deployment.",
+      "description": "Create a deployment draft from a source (org, git repo, metadata backup or archive) to a target org; nothing is deployed yet. Optionally pass project_id plus work_item_ids to attach existing open cards in the same call. Returns the get_deployment card of the new deployment. A late link failure returns error=work_item_link_failed with the card and confirmed/unconfirmed IDs: the deployment EXISTS, so inspect it and finish linking in the UI; do not repeat creation. Source can be an org, repo, metadata backup, or archive. Exactly one of from_org_id, from_repo_id, from_backup_id, or from_archive_id must be specified. Target must be an org; a source org must differ from the target. An archive source is unpacked in the background and ALL its components get selected: call get_deployment until ready is true, then check_deployment / validate_deployment by deployment_id. Optionally pass caption (short title) and description (release note — its plain text becomes the git commit message on a push-to-git deploy and is appended to approval requests); the description can be changed later with update_deployment. A backup source must be a FINISHED backup that has an archive — otherwise it returns { error:\"backup_not_usable\", reason } and creates NO deployment.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1057,6 +1058,7 @@
           "work_item_ids": {
             "description": "Work Items to attach during creation; omit to create an independent deployment.",
             "minItems": 1,
+            "maxItems": 100,
             "type": "array",
             "items": {
               "type": "string",
@@ -1636,6 +1638,7 @@
               "type": "string"
             },
             "additionalProperties": {
+              "maxItems": 10000,
               "type": "array",
               "items": {
                 "type": "string",
@@ -1650,6 +1653,7 @@
               "type": "string"
             },
             "additionalProperties": {
+              "maxItems": 10000,
               "type": "array",
               "items": {
                 "type": "string",
@@ -1671,6 +1675,7 @@
           },
           "tests_to_run": {
             "description": "Apex test classes for test_option \"specific\" (also when \"specific\" is already saved).",
+            "maxItems": 10000,
             "type": "array",
             "items": {
               "type": "string",
@@ -1679,6 +1684,7 @@
           },
           "link_work_items": {
             "description": "Open Work Items to attach to this deployment.",
+            "maxItems": 100,
             "type": "array",
             "items": {
               "type": "string",
@@ -1688,6 +1694,7 @@
           },
           "unlink_work_items": {
             "description": "Work Items to detach from this deployment.",
+            "maxItems": 100,
             "type": "array",
             "items": {
               "type": "string",
@@ -2818,6 +2825,7 @@
           },
           "checks": {
             "description": "Run only these parts. Omit to run all. Pre-deploy checks: folder_sharing, destructive_impact, permissions_and_profiles, record_backups, cron_triggers, business_hours, non_source_deployable, static_analysis, secrets, changed_since_donor, user_references; plus \"dependencies\" (source components the selection needs), \"target_conflicts\" (target components changed since they were read) and \"tests\" (Apex tests to run).",
+            "maxItems": 14,
             "type": "array",
             "items": {
               "type": "string",
@@ -3500,6 +3508,7 @@
           },
           "modified_by": {
             "description": "Keep only components changed by one of these names: the last author (last_modified_by) or anyone in change_authors.",
+            "maxItems": 100,
             "type": "array",
             "items": {
               "type": "string"
@@ -3829,6 +3838,7 @@
           },
           "objects_to_backup": {
             "description": "Object API names whose RECORDS to back up before deploying. Each must exist on the target org (case-insensitive), otherwise unknown_objects_to_backup and nothing is created.",
+            "maxItems": 500,
             "type": "array",
             "items": {
               "type": "string"

@@ -106,6 +106,7 @@ project comes from each card and the server handles the product RPC's link snaps
 {"deployment_id":42,"link_work_items":["<item-uuid>"],"unlink_work_items":["<other-item-uuid>"]}
 ```
 
+- `link_work_items`, `unlink_work_items` and `work_item_ids` take at most 100 IDs per call; split a larger set.
 - `link_work_items` attaches the deployment to open cards. Restore an archived card explicitly
   first (`work_item_archived`). An org comparison is not a deployment. A group assembly belongs to
   its master, so an invalid attachment fails with `group_operation_required`.
@@ -205,7 +206,7 @@ For the initial deployment, use `create_deployment` with the card IDs instead.
   composition may already contain components, deletions or partial selections configured in the UI,
   and it shows the saved test level, linked Work Items and recent runs.
 - `create_deployment` with exactly one source (`from_org_id` / `from_repo_id` /
-  `from_backup_id` / `from_archive_id`) and `to_org_id`. For Work Items include `project_id` and
+  `from_backup_id` / `from_archive_id`) and `to_org_id`; a source org must differ from the target. For Work Items include `project_id` and
   `work_item_ids` in this call. It returns the same card as `get_deployment`, with the
   `deployment_id` used below; check for an error first.
   Pass `caption` (short title) and, when you know what you are shipping, `description` — on a
