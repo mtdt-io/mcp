@@ -13,7 +13,10 @@ polling — tell the user. `finishing` means Salesforce is done and post-deploy 
 one of them fails the run turns `failed` with "Deployed to Salesforce, but a post-deploy step
 failed" — the metadata is on the target. A rollback that left some flows not rolled back is
 `failed` with outcome "Rollback PARTIALLY SUCCEEDED"; `post_deploy.flow_revert.failed_flows` names
-those flows. Read the failure **category** before proposing fixes:
+those flows. The three failure lists come 20 per call: `component_failures_total`,
+`test_failures_total` and `code_coverage_warnings_total` are the full counts, and while
+`next_offset` is present call again with `offset` and the same `run_id` for the next 20 of each —
+never report the first page as all failures. Read the failure **category** before proposing fixes:
 
 ## Component failures vs test failures vs coverage
 
@@ -167,6 +170,15 @@ concurrent edits are not detected or rejected.
 - **`expired: true` on an org** (in `list_orgs`), or `org_unavailable` with `reason: "expired"`
   from a validate or deploy: the scratch org is past its expiration date and cannot be used
   again. Validate and deploy refuse before creating a run; use a deployment with another org.
+- **`org_read_only`** from a validate or deploy: the user or a team admin set AI agents to Read only
+  for the target org. Do not retry; the user validates and deploys it in mtdt, or changes the
+  level in Profile → MCP (a team admin: Team Settings → MCP).
+- **`mcp_disabled`**: AI agents are turned off for the user's account, and every call refuses
+  until the user turns them back on in Profile → MCP. **`mcp_disabled_for_team`**: they are off
+  for one team; calls on its orgs, deployments and backups refuse until a team admin turns them
+  back on in Team Settings → MCP.
+- **`not_found` for an org, deployment or backup the user can see in mtdt**: the org may be hidden
+  from AI agents. Tell the user; do not look for it another way.
 
 ## The failure a preflight would have named
 
@@ -185,6 +197,14 @@ Salesforce Setup if it persists.
 When the cause is genuinely unclear, gather `get_deployment_run` output plus the run's component
 and test failure lists, summarize them for the user, and suggest inspecting the run in the mtdt
 web UI where full logs live.
+
+## When an mtdt tool itself misbehaves
+
+When an mtdt tool fails, answers something unexpected or contradictory, or a tool you need is
+missing, send it once per problem with `send_feedback`: the tool, its arguments, the error or
+answer, and what you expected. Leave out credentials, tokens and customer record data. It does
+not change anything in orgs, deployments or Work Items, and no reply comes back; at most 20 per
+user per hour.
 
 ## Work Items
 

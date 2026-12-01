@@ -185,6 +185,10 @@ For the initial deployment, use `create_deployment` with the card IDs instead.
   hit** — confirm with the user, especially when a candidate has `org_type: production` or
   `is_important: true`. An org with `expired: true` (a scratch org past its expiration date) or
   `reauth_required: true` cannot be deployed to, validated against or read: pick another org.
+- An org with `mcp_access: "read"` can be a source and can be read, but `validate_deployment` and
+  `execute_*` refuse it as a target with `org_read_only`: the user set AI agents to Read only for
+  it. Validate and deploy into it in mtdt, or ask the user to change the level (Profile → MCP, or a
+  team admin in Team Settings → MCP). Orgs the user hid from AI agents are not listed at all.
 - Source can be an org, or a git repo, metadata backup or uploaded archive from `list_sources`
   (`kind` narrows to `repos` / `backups` / `archives`); each row's `use_as` names the
   `create_deployment` parameter that takes its id. Backups are listed only when actually usable as a
@@ -273,7 +277,10 @@ such as `classes`). The same call can set the test level, caption, description a
   work while it loads. The answer is the `get_deployment` card plus `changes`; `changed:false`
   means nothing differed.
 - Saving follows the UI's last-save-wins model; there is no concurrent-edit check.
-- Read `get_deployment(deployment_id)` to confirm the saved composition. Add/remove
+- Read `get_deployment(deployment_id)` to confirm the saved composition. It lists at most 20
+  components, deletions and partial selections per call; `component_count`, `deletion_count` and
+  `partial_selection_count` are the full counts. While `composition_next_offset` is present, call it
+  again with `composition_offset` to read the next 20 before telling the user what the draft holds. Add/remove
   preserve other settings, including saved deletions and overrides. Manual overrides created in
   the UI do not block selection edits, including removing/re-adding their own component. Removing
   a component keeps its override saved; re-adding it reuses that override. Edit override contents,

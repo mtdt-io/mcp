@@ -1,8 +1,8 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-11-28T13:45:00Z",
-    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at b461bb43 (develop-local, release 2026-11-28 candidate, 25 tools); byte-identical to the local server tools/list by test-handshake-inproc.mjs",
+    "observedAt": "2026-12-01T22:30:00Z",
+    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at e46dd33d (develop-local, release 2026-12-01 candidate, 26 tools); byte-identical to the local server tools/list by test-handshake-inproc.mjs",
     "live": false
   },
   "tools": [
@@ -412,7 +412,7 @@
     {
       "name": "list_orgs",
       "title": "List Salesforce Orgs",
-      "description": "List the Salesforce orgs connected to the user's teams, or find one by name, URL or org type. Each row: id, label, instance_url, derived org_type (scratch / sandbox / developer / production), is_important (protected org), team_id, namespace (only when set) reauth_required:true (only when the connection must be re-authenticated) and expired:true (only when the scratch org expiration date has passed: it cannot be deployed to, validated against or read). Pass query to find orgs by name, part of the URL or org type (e.g. \"UAT\", \"acme\", \"production\", \"sandbox\"): matches come ranked by score — confirm the right one with the user before using it as a deploy target, never assume the top hit, especially when a production or is_important org is among them. Use the id as from_org_id / to_org_id.",
+      "description": "List the Salesforce orgs connected to the user's teams, or find one by name, URL or org type. Each row: id, label, instance_url, derived org_type (scratch / sandbox / developer / production), is_important (protected org), team_id, namespace (only when set) reauth_required:true (only when the connection must be re-authenticated) and expired:true (only when the scratch org expiration date has passed: it cannot be deployed to, validated against or read) and mcp_access:\"read\" (only when the user lets AI agents read the org but not validate or deploy into it: validate_deployment and execute_* refuse it as a target with org_read_only). Orgs the user hid from AI agents are not listed. Pass query to find orgs by name, part of the URL or org type (e.g. \"UAT\", \"acme\", \"production\", \"sandbox\"): matches come ranked by score — confirm the right one with the user before using it as a deploy target, never assume the top hit, especially when a production or is_important org is among them. Use the id as from_org_id / to_org_id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -853,7 +853,7 @@
     {
       "name": "get_deployment_run",
       "title": "Get Deployment Run",
-      "description": "Read one run of a deployment: the latest, or run_id (from get_deployment.recent_runs or a launch response). Answers immediately with state: \"queued\", \"running\" or \"finishing\" (Salesforce is done; post-deploy steps such as post-deploy Apex, flow activation or git push still run) — call again every 15-30 s, never faster; \"waiting\" (waiting_for \"approval\": an approver must act in mtdt; \"schedule\": it starts at scheduled_at) — stop polling and tell the user; \"succeeded\", \"failed\" and \"cancelled\" are final. outcome is the one line to report; for a failure read component_failures, test_failures and code_coverage_warnings. A rollback that left some flows not rolled back is \"failed\" with outcome \"Rollback PARTIALLY SUCCEEDED\"; post_deploy.flow_revert.failed_flows names them. For a validation, quick_deploy_eligible says whether execute_quick_deployment can deploy this selected snapshot, and quick_deploy_ineligible_reason says why not (no tests ran, older than 10 days, a newer deploy reached the org, it was already promoted, or its SF job ID is unavailable); Salesforce can still refuse if something else was deployed to the target meanwhile. Also returns test_level, counts, sf_deploy_id, folder_sharing_check, user_reference_check (users named in the deployed metadata that are missing or inactive in the target org, and what Salesforce does with each: outcome deploy_fails, replaced_by_deploy_user, kept or unverified), record_backup (the record backup before deploy, per object, with progress while it runs) and post_deploy results. A deployment without runs answers state \"no_run\". Read-only.",
+      "description": "Read one run of a deployment: the latest, or run_id (from get_deployment.recent_runs or a launch response). Answers immediately with state: \"queued\", \"running\" or \"finishing\" (Salesforce is done; post-deploy steps such as post-deploy Apex, flow activation or git push still run) — call again every 15-30 s, never faster; \"waiting\" (waiting_for \"approval\": an approver must act in mtdt; \"schedule\": it starts at scheduled_at) — stop polling and tell the user; \"succeeded\", \"failed\" and \"cancelled\" are final. outcome is the one line to report; for a failure read component_failures, test_failures and code_coverage_warnings. These three lists come 20 per call: component_failures_total, test_failures_total and code_coverage_warnings_total give the full counts, and while next_offset is present call again with offset=next_offset and the same run_id to read the next 20 of each; never report the first page as all failures. A rollback that left some flows not rolled back is \"failed\" with outcome \"Rollback PARTIALLY SUCCEEDED\"; post_deploy.flow_revert.failed_flows names them. For a validation, quick_deploy_eligible says whether execute_quick_deployment can deploy this selected snapshot, and quick_deploy_ineligible_reason says why not (no tests ran, older than 10 days, a newer deploy reached the org, it was already promoted, or its SF job ID is unavailable); Salesforce can still refuse if something else was deployed to the target meanwhile. Also returns test_level, counts, sf_deploy_id, folder_sharing_check, user_reference_check (users named in the deployed metadata that are missing or inactive in the target org, and what Salesforce does with each: outcome deploy_fails, replaced_by_deploy_user, kept or unverified), record_backup (the record backup before deploy, per object, with progress while it runs) and post_deploy results. A deployment without runs answers state \"no_run\". Read-only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -864,6 +864,12 @@
           "run_id": {
             "description": "A run of this deployment (run_id from get_deployment.recent_runs or a launch response). Omit for the latest run.",
             "type": "number"
+          },
+          "offset": {
+            "description": "Pass next_offset from the previous call (with the same run_id) to read the next 20 component_failures, test_failures and code_coverage_warnings.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
           }
         },
         "required": [
@@ -961,6 +967,7 @@
             "additionalProperties": {}
           },
           "component_failures": {
+            "description": "At most 20 per call.",
             "type": "array",
             "items": {
               "type": "object",
@@ -969,8 +976,12 @@
               },
               "additionalProperties": {}
             }
+          },
+          "component_failures_total": {
+            "type": "number"
           },
           "test_failures": {
+            "description": "At most 20 per call.",
             "type": "array",
             "items": {
               "type": "object",
@@ -980,7 +991,11 @@
               "additionalProperties": {}
             }
           },
+          "test_failures_total": {
+            "type": "number"
+          },
           "code_coverage_warnings": {
+            "description": "At most 20 per call.",
             "type": "array",
             "items": {
               "type": "object",
@@ -1004,6 +1019,13 @@
               ],
               "additionalProperties": false
             }
+          },
+          "code_coverage_warnings_total": {
+            "type": "number"
+          },
+          "next_offset": {
+            "description": "Present when one of the three lists has more: call again with offset=next_offset and the same run_id.",
+            "type": "number"
           },
           "folder_sharing_check": {},
           "user_reference_check": {},
@@ -1356,12 +1378,24 @@
                 "type": "string"
               }
             },
-            "description": "Saved composition: { metadata_type: [names] }."
+            "description": "Saved composition: { metadata_type: [names] }, at most 20 names per call."
           },
           "component_count": {
-            "type": "number"
+            "type": "number",
+            "description": "Full number of saved components."
+          },
+          "component_count_by_type": {
+            "description": "{ metadata_type: count } of the whole composition, when it has more than 20 components.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
           },
           "deletions": {
+            "description": "Saved deletions, at most 20 names per call.",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -1372,12 +1406,16 @@
                 "type": "string"
               }
             }
+          },
+          "deletion_count": {
+            "description": "Full number of saved deletions.",
+            "type": "number"
           },
           "deletions_after_deploy": {
             "type": "boolean"
           },
           "partial_selections": {
-            "description": "Components with partial selections; edit them only in the mtdt UI.",
+            "description": "Components with partial selections, at most 20 names per call; edit them only in the mtdt UI.",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -1388,6 +1426,14 @@
                 "type": "string"
               }
             }
+          },
+          "partial_selection_count": {
+            "description": "Full number of components with partial selections.",
+            "type": "number"
+          },
+          "composition_next_offset": {
+            "description": "Present when components, deletions or partial selections have more names: pass it as composition_offset to get_deployment.",
+            "type": "number"
           },
           "test_level": {
             "type": "object",
@@ -1963,12 +2009,24 @@
                 "type": "string"
               }
             },
-            "description": "Saved composition: { metadata_type: [names] }."
+            "description": "Saved composition: { metadata_type: [names] }, at most 20 names per call."
           },
           "component_count": {
-            "type": "number"
+            "type": "number",
+            "description": "Full number of saved components."
+          },
+          "component_count_by_type": {
+            "description": "{ metadata_type: count } of the whole composition, when it has more than 20 components.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
           },
           "deletions": {
+            "description": "Saved deletions, at most 20 names per call.",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -1979,12 +2037,16 @@
                 "type": "string"
               }
             }
+          },
+          "deletion_count": {
+            "description": "Full number of saved deletions.",
+            "type": "number"
           },
           "deletions_after_deploy": {
             "type": "boolean"
           },
           "partial_selections": {
-            "description": "Components with partial selections; edit them only in the mtdt UI.",
+            "description": "Components with partial selections, at most 20 names per call; edit them only in the mtdt UI.",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -1995,6 +2057,14 @@
                 "type": "string"
               }
             }
+          },
+          "partial_selection_count": {
+            "description": "Full number of components with partial selections.",
+            "type": "number"
+          },
+          "composition_next_offset": {
+            "description": "Present when components, deletions or partial selections have more names: pass it as composition_offset to get_deployment.",
+            "type": "number"
           },
           "test_level": {
             "type": "object",
@@ -2308,13 +2378,19 @@
     {
       "name": "get_deployment",
       "title": "Get Deployment",
-      "description": "Read one deployment: its two sides and whether they are ready, saved components, test level, linked Work Items and recent runs. Fields: caption, plain-text description, owner_is_you, source and target (kind, label, is_important/org_type for an org target) each with readiness \"ready\" | \"in_progress\" | \"failed\" and the population task behind it, ready (both sides ready), scope (null when the deployment has none and works with all metadata; otherwise its caption, built_in and rules, one per metadata type with components \"all\", listed names or name_patterns with *: only components these rules match are loaded from the source, so browse_metadata lists and update_deployment accepts only them, and fields and other parts of an object without a rule of their own follow the rule of their object; available:false means the scope cannot be read and the deployment works with all metadata; rules_unreadable means the scope rules are broken, fix them on the Scopes page; the scope is changed only in the mtdt UI), the saved composition as { type: [names] } with component_count, saved deletions and whether they run after the deploy, partial_selections (edit those only in the mtdt UI), the test level (saved testOption, or \"local\" when none is saved, which is what validate_deployment uses; change it with update_deployment), linked Work Items, latest_run and the 5 most recent runs as { run_id, state, waiting_for, is_validation, outcome } (the same summary list_deployments and get_deployment_run give). create_deployment returns this same card. While a side is in_progress, wait ~15s and call again before browsing or validating: a repo, backup or archive side can take several minutes. A failed side will not recover by polling: read its task.error and the hint (backup source: pick a finished backup that has an archive, or create a new deployment; org side: re-authenticate it and press Refresh in the web app). Read-only.",
+      "description": "Read one deployment: its two sides and whether they are ready, saved components, test level, linked Work Items and recent runs. Fields: caption, plain-text description, owner_is_you, source and target (kind, label, is_important/org_type for an org target) each with readiness \"ready\" | \"in_progress\" | \"failed\" and the population task behind it, ready (both sides ready), scope (null when the deployment has none and works with all metadata; otherwise its caption, built_in and rules, one per metadata type with components \"all\", listed names or name_patterns with *: only components these rules match are loaded from the source, so browse_metadata lists and update_deployment accepts only them, and fields and other parts of an object without a rule of their own follow the rule of their object; available:false means the scope cannot be read and the deployment works with all metadata; rules_unreadable means the scope rules are broken, fix them on the Scopes page; the scope is changed only in the mtdt UI), the saved composition as { type: [names] } with component_count, saved deletions and whether they run after the deploy, partial_selections (edit those only in the mtdt UI); components, deletions and partial_selections list at most 20 names per call, component_count, deletion_count and partial_selection_count are the full counts, component_count_by_type gives the count per type when there are more than 20 components, and while composition_next_offset is present call get_deployment again with composition_offset=composition_next_offset to read the next 20 of each; the test level (saved testOption, or \"local\" when none is saved, which is what validate_deployment uses; change it with update_deployment), linked Work Items, latest_run and the 5 most recent runs as { run_id, state, waiting_for, is_validation, outcome } (the same summary list_deployments and get_deployment_run give). create_deployment returns this same card. While a side is in_progress, wait ~15s and call again before browsing or validating: a repo, backup or archive side can take several minutes. A failed side will not recover by polling: read its task.error and the hint (backup source: pick a finished backup that has an archive, or create a new deployment; org side: re-authenticate it and press Refresh in the web app). Read-only.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "deployment_id": {
             "type": "number",
             "description": "Deployment ID (from create_deployment, list_deployments or a Work Item)."
+          },
+          "composition_offset": {
+            "description": "Pass composition_next_offset from the previous call to read the next 20 components, deletions and partial selections.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
           }
         },
         "required": [
@@ -2577,12 +2653,24 @@
                 "type": "string"
               }
             },
-            "description": "Saved composition: { metadata_type: [names] }."
+            "description": "Saved composition: { metadata_type: [names] }, at most 20 names per call."
           },
           "component_count": {
-            "type": "number"
+            "type": "number",
+            "description": "Full number of saved components."
+          },
+          "component_count_by_type": {
+            "description": "{ metadata_type: count } of the whole composition, when it has more than 20 components.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
           },
           "deletions": {
+            "description": "Saved deletions, at most 20 names per call.",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -2593,12 +2681,16 @@
                 "type": "string"
               }
             }
+          },
+          "deletion_count": {
+            "description": "Full number of saved deletions.",
+            "type": "number"
           },
           "deletions_after_deploy": {
             "type": "boolean"
           },
           "partial_selections": {
-            "description": "Components with partial selections; edit them only in the mtdt UI.",
+            "description": "Components with partial selections, at most 20 names per call; edit them only in the mtdt UI.",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -2609,6 +2701,14 @@
                 "type": "string"
               }
             }
+          },
+          "partial_selection_count": {
+            "description": "Full number of components with partial selections.",
+            "type": "number"
+          },
+          "composition_next_offset": {
+            "description": "Present when components, deletions or partial selections have more names: pass it as composition_offset to get_deployment.",
+            "type": "number"
           },
           "test_level": {
             "type": "object",
@@ -4036,7 +4136,7 @@
     {
       "name": "execute_quick_deployment",
       "title": "Execute Quick Deployment (Selected Validation)",
-      "description": "Deploy for real: quick-deploy the EXACT package of the explicitly selected validation_run_id, without re-running Apex tests. Requires deployment_id and validation_run_id (an mtdt run_id, not task_id); the server checks ownership and resolves its Salesforce job ID. No latest-validation lookup and no full-deploy fallback. A changed draft or a newer validation does not replace the package you chose. Call with dry_run:true first and show that validation snapshot and quick workflow; quick deploy does not run saved post-deploy Apex, Git push, record backups or scheduled-job pauses. Metadata rollback backup is attempted from persisted validation artifacts; flow activation uses saved deployment settings at execution, Flow tests and agent publication use validation data. Only on explicit user instruction, after confirming the target and selected validation. Important targets require confirm_important_target:true after the user said yes. Team permissions, approval and active-run gates apply as for execute_deployment; an expired or re-auth target refuses with org_unavailable. An ineligible validation returns validation_not_eligible without creating a task; choose a different action explicitly. scheduled_at can defer this quick deploy within the Salesforce validation lifetime. Follow the returned run with get_deployment_run.",
+      "description": "Deploy for real: quick-deploy the EXACT package of the explicitly selected validation_run_id, without re-running Apex tests. Requires deployment_id and validation_run_id (an mtdt run_id, not task_id); the server checks ownership and resolves its Salesforce job ID. No latest-validation lookup and no full-deploy fallback. A changed draft or a newer validation does not replace the package you chose. Call with dry_run:true first and show that validation snapshot and quick workflow (its composition lists at most 20 names per list; component_count, deletion_count and partial_selection_count are the full counts); quick deploy does not run saved post-deploy Apex, Git push, record backups or scheduled-job pauses. Metadata rollback backup is attempted from persisted validation artifacts; flow activation uses saved deployment settings at execution, Flow tests and agent publication use validation data. Only on explicit user instruction, after confirming the target and selected validation. Important targets require confirm_important_target:true after the user said yes. Team permissions, approval and active-run gates apply as for execute_deployment; an expired or re-auth target refuses with org_unavailable. An ineligible validation returns validation_not_eligible without creating a task; choose a different action explicitly. scheduled_at can defer this quick deploy within the Salesforce validation lifetime. Follow the returned run with get_deployment_run.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4219,6 +4319,51 @@
         "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
+      }
+    },
+    {
+      "name": "send_feedback",
+      "title": "Send Feedback to mtdt",
+      "description": "Send feedback about this mtdt MCP server to the mtdt team: a tool that failed or answered something unexpected, a capability you needed and did not find, or instructions that misled you. Send it once per problem, as plain text up to 2000 characters: the tool and arguments, what you expected and what happened. Leave out credentials, tokens and customer record data. mtdt stores the text with your user and this MCP session; nothing changes in your orgs, deployments or Work Items, and no reply comes back through MCP. At most 20 per user per hour (error \"rate_limited\").",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Plain text, at most 2000 characters: what you called and with which arguments, what you expected and what happened, or what is missing. No credentials, tokens or customer record data."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "description": "The feedback was saved.",
+            "type": "boolean",
+            "const": true
+          },
+          "error": {
+            "description": "\"rate_limited\": the hourly limit is reached and the feedback was not saved.",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Send Feedback to mtdt",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
       }
     }
   ]
