@@ -255,12 +255,34 @@ For the initial deployment, use `create_deployment` with the card IDs instead.
 - Types are fuzzy-resolved ("ApexClass" → `classes`); an unknown type comes back as a structured
   reject with `did_you_mean` suggestions — fix and retry.
 - If the user already told you exactly which components they changed (or you edited the files
-  yourself), you still browse once for the type — it both retrieves the metadata and confirms the
-  names exist in the org.
+  yourself), you can save them without browsing. `add_components` does not check that a name
+  exists in the source and saves a misspelled name as given, so browse the type when you are not
+  sure of the exact spelling.
+
+**Auto Collect: what changed in the source since a date.** `autocollect_deployment` runs the
+web app's Auto Collect for a deployment with a Salesforce source org:
+
+- `action: "start"` with `since` (ISO timestamp with `Z` or an explicit timezone, within the last
+  31 days) and optionally `types` (omit them for the deployment scope). It starts an asynchronous
+  collection and returns its `scan_id`; it changes no selection and never deploys.
+- `action: "read"` with that `scan_id` (or none for the latest scan) returns progress and pages of
+  component names with modification dates and authors. Call it every 15 seconds until the scan
+  is terminal, then follow `next_cursor` with the same filters until it is null, including empty
+  pages. `include_items: false` returns progress only; `type` and `modified_by` (a Salesforce
+  User Id, matching anyone who changed the component in the window) filter the rows.
+- Pass the chosen rows' type and name unchanged to `update_deployment` `add_components`; no
+  `browse_metadata` step is needed for them.
+- Results are kept for 24 hours. A partial or expired result does not show that nothing else
+  changed, and a collection does not find deletions.
+- A repeated `start` with the same arguments reuses the active scan; a different active scan
+  answers `collection_in_progress`. If a `start` response was lost, `read` the latest scan before
+  starting again. `action: "cancel"` needs `scan_id` and stops only that scan; cancel only a scan
+  the user chose to stop.
 
 Browsing does not change the deployment selection. Save the chosen full components with
 `update_deployment` `add_components` (types can be API names such as `ApexClass` or canonical names
-such as `classes`). The same call can set the test level, caption, description and Work Item links:
+such as `classes`; names as in package.xml, `Folder/Name` for reports, dashboards, email templates
+and documents). The same call can set the test level, caption, description and Work Item links:
 
 ```json
 {"deployment_id": 42, "add_components": {"ApexClass": ["FooService", "FooService_Test"]}, "test_option": "specific", "tests_to_run": ["FooService_Test"]}
@@ -272,10 +294,16 @@ such as `classes`). The same call can set the test level, caption, description a
   `execute_deployment` that gets no `test_option` — the same setting as the Test Level control in
   the web app. `"relevant"` clears the saved test list; `"specific"` needs `tests_to_run`.
 - Everything is checked before one save, so a refusal (`nothing_to_change`, `conflicting_changes`,
-  `invalid_test_level`, `permission_denied`, `items_not_retrieved`, …) changes nothing. Component
-  edits need the source ready (`deployment_not_ready`); caption, description, test level and links
-  work while it loads. The answer is the `get_deployment` card plus `changes`; `changed:false`
-  means nothing differed.
+  `invalid_test_level`, `permission_denied`, `out_of_scope`, `identity_collision`, …) changes
+  nothing. `out_of_scope`: the deployment scope excludes the names in `excluded`. `identity_collision`:
+  the component is already selected under another spelling (`conflicts`); remove that one first only
+  if the user meant to replace it. Component edits need the source ready (`deployment_not_ready`);
+  caption, description, test level and links work while it loads. The answer is the
+  `get_deployment` card plus `changes`; `changed:false` means nothing differed.
+- After saving, mtdt re-reads the added types from the source and target, as Collect does in the
+  web app (`type_refresh`). `type_refresh.failed` lists the side and type it could not start: the
+  selection is saved, so ask the user to refresh those types on the deployment in mtdt before
+  `check_deployment`.
 - Saving follows the UI's last-save-wins model; there is no concurrent-edit check.
 - Read `get_deployment(deployment_id)` to confirm the saved composition. It lists at most 20
   components, deletions and partial selections per call; `component_count`, `deletion_count` and

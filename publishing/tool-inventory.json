@@ -1,11 +1,106 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-12-01T22:30:00Z",
-    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at e46dd33d (develop-local, release 2026-12-01 candidate, 26 tools); byte-identical to the local server tools/list by test-handshake-inproc.mjs",
+    "observedAt": "2026-12-04T16:00:00Z",
+    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at eefc1635 (develop-local, release 2026-12-04 candidate, 27 tools); byte-identical to the local server tools/list by test-handshake-inproc.mjs",
     "live": false
   },
   "tools": [
+    {
+      "name": "autocollect_deployment",
+      "title": "Auto Collect Deployment Changes",
+      "description": "Auto Collect metadata changes for an existing deployment with a Salesforce source org. action:\"start\" requires since (ISO with timezone, within 31 days), optional types and notify. It starts an asynchronous collection, changes no deployment selection and never deploys. action:\"read\" resumes scan_id or the latest scan without starting work; returns progress and paginated component names, modification dates and authors (include_items:false for progress only). Keep the same filters and follow next_cursor, including empty pages; while nonterminal poll every 15 seconds. action:\"cancel\" requires scan_id and stops only that collection. Results have a 24-hour retention window; partial or expired results do not prove absence of changes. modified_by filters any known author in the window, not only the latest author. To include chosen results, pass their type and name unchanged to update_deployment(add_components). Collection is not an edit history and does not discover deletions. A repeated start reuses one matching active scan but is not exactly-once: after a lost response read latest before retrying start.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deployment_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "read",
+              "cancel"
+            ]
+          },
+          "since": {
+            "description": "start: inclusive ISO timestamp with Z or an explicit timezone, within the last 31 days.",
+            "type": "string",
+            "minLength": 1
+          },
+          "types": {
+            "description": "start: metadata types, e.g. ApexClass, Flow or CustomField. Omit for the deployment scope.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "notify": {
+            "description": "start: use the existing completion notification to the caller (default false).",
+            "type": "boolean"
+          },
+          "scan_id": {
+            "description": "read: this scan, or omit to resume latest. cancel: required.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "include_items": {
+            "description": "read: false for progress only; default true.",
+            "type": "boolean"
+          },
+          "type": {
+            "description": "read: filter the result rows by metadata type.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "modified_by": {
+            "description": "read: Salesforce User Id, matching any known author in the collection window.",
+            "type": "string",
+            "pattern": "^005[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?$"
+          },
+          "limit": {
+            "description": "read: result page size (default 50).",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 100
+          },
+          "cursor": {
+            "description": "read: next_cursor from the same scan and filters.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "deployment_id",
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Auto Collect Deployment Changes",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
     {
       "name": "get_workflow_deployment_recipe",
       "title": "Get Workflow Deployment Recipe",
@@ -1659,7 +1754,7 @@
     {
       "name": "update_deployment",
       "title": "Update Deployment",
-      "description": "Edit a deployment: add or remove components, set the Apex test level, change the caption or description, link or unlink Work Items. Nothing is deployed. Pass only what changes; at least one change is required (nothing_to_change otherwise). add_components / remove_components take { metadata_type: [names] } of full components: types are normalized (resolved lists autofixes), components must be retrieved with browse_metadata first (items_not_retrieved), and components with a saved deletion or partial selection must be edited in the mtdt UI (component_marked_for_deletion / component_has_overrides). Component changes need the source ready (deployment_not_ready); caption, description, test level and Work Item links work while it is still loading. test_option / tests_to_run save the test level the next validate_deployment / execute_deployment use when they get none, the same setting as the Test Level control in the web app. description is the release note: plain text or HTML, \"\" clears it; it becomes the git commit message on a push-to-git deploy. A deployment created from a tracker ticket (get_deployment description_source \"ticket\") takes its description from the ticket: changing it is refused with description_from_ticket, like the read-only field in the web app. link_work_items attaches open Work Items of the deployment's team (archived ones are refused); unlink_work_items detaches them; group rules of the product apply. Everything is checked first and saved in one write, so a refusal changes nothing. Work Item links are applied after that write: a failed link is listed in changes.work_items.failed while every other change stays saved — do not repeat those. Returns the get_deployment card plus changes (only what actually changed) and changed:false when nothing differed.",
+      "description": "Edit a deployment: add or remove components, set the Apex test level, change the caption or description, link or unlink Work Items. Nothing is deployed. Pass only what changes; at least one change is required (nothing_to_change otherwise). add_components / remove_components take { metadata_type: [names] } of full components, named as in package.xml (Folder/Name for reports, dashboards, email templates and documents): types are normalized (resolved lists autofixes), names excluded by the deployment scope are refused (out_of_scope), a component already selected under another spelling is refused (identity_collision), and components with a saved deletion or partial selection must be edited in the mtdt UI (component_marked_for_deletion / component_has_overrides). Component changes need the source ready (deployment_not_ready); caption, description, test level and Work Item links work while it is still loading. test_option / tests_to_run save the test level the next validate_deployment / execute_deployment use when they get none, the same setting as the Test Level control in the web app. description is the release note: plain text or HTML, \"\" clears it; it becomes the git commit message on a push-to-git deploy. A deployment created from a tracker ticket (get_deployment description_source \"ticket\") takes its description from the ticket: changing it is refused with description_from_ticket, like the read-only field in the web app. link_work_items attaches open Work Items of the deployment's team (archived ones are refused); unlink_work_items detaches them; group rules of the product apply. Everything is checked first and saved in one write, so a refusal changes nothing. Work Item links are applied after that write: a failed link is listed in changes.work_items.failed while every other change stays saved — do not repeat those. After saving, the types of add_components are read again from the source and target, as Collect does in the web app (type_refresh). Returns the get_deployment card plus changes (only what actually changed) and changed:false when nothing differed.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1678,7 +1773,7 @@
             "type": "string"
           },
           "add_components": {
-            "description": "Full components to add, { metadata_type: [names] }. Types are normalized; components must be retrieved first (browse_metadata).",
+            "description": "Full components to add, { metadata_type: [names] }, named as in package.xml (Folder/Name for reports, dashboards, email templates and documents). Types are normalized.",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -2357,8 +2452,43 @@
             },
             "additionalProperties": false
           },
+          "type_refresh": {
+            "description": "Types of add_components whose reading from the source and target was started, as Collect does in the web app. failed lists the side and type that could not be started; the selection is saved anyway.",
+            "type": "object",
+            "properties": {
+              "types": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "failed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "side": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "side",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "types"
+            ],
+            "additionalProperties": false
+          },
           "error": {
-            "description": "\"nothing_to_change\", \"conflicting_changes\", \"invalid_test_level\", \"permission_denied\", \"work_item_not_found\", \"work_item_archived\", \"deployment_not_ready\" (components only), \"unresolved_types\", \"items_not_retrieved\", \"component_marked_for_deletion\", \"component_has_overrides\", \"not_found\". Nothing was written.",
+            "description": "\"nothing_to_change\", \"conflicting_changes\", \"invalid_test_level\", \"permission_denied\", \"work_item_not_found\", \"work_item_archived\", \"deployment_not_ready\" (components only), \"unresolved_types\", \"invalid_component_name\" (see invalid), \"out_of_scope\" (see excluded), \"scope_unavailable\", \"identity_collision\" (see conflicts), \"component_marked_for_deletion\", \"component_has_overrides\", \"not_found\". Nothing was written.",
             "type": "string"
           },
           "message": {
@@ -3853,7 +3983,7 @@
             "additionalProperties": false
           },
           "error": {
-            "description": "\"run_in_progress\", \"org_unavailable\" (see reason, side and org), \"unresolved_types\" or \"items_not_retrieved\" on a structured reject; with all_items \"archive_not_ready\" / \"archive_unpack_failed\" / \"all_items_not_supported\" / \"archive_empty\"; \"missing_selection\" / \"conflicting_selection\" when items and all_items are both absent or both set.",
+            "description": "\"run_in_progress\", \"org_unavailable\" (see reason, side and org), \"unresolved_types\" on a structured reject; with all_items \"archive_not_ready\" / \"archive_unpack_failed\" / \"all_items_not_supported\" / \"archive_empty\"; \"missing_selection\" / \"conflicting_selection\" when items and all_items are both absent or both set.",
             "type": "string"
           },
           "message": {
@@ -3862,17 +3992,6 @@
           "component_count": {
             "description": "all_items: number of components sent to validation. Can exceed register_archive component_count: an object whose fields are shipped is sent as its own component too.",
             "type": "number"
-          },
-          "missing": {
-            "description": "items_not_retrieved: the [{type,name}] not yet retrieved.",
-            "type": "array",
-            "items": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            }
           },
           "unresolved": {
             "type": "array",

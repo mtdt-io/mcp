@@ -88,9 +88,19 @@ concurrent edits are not detected or rejected.
   run by ID. Changing the arguments does not save the previous inline selection automatically.
 - `empty_selection`: browse and save the intended components first. A saved deletion or partial
   selection can also make a draft runnable; inspect it before assuming the whole draft is empty.
-- `items_not_retrieved` from `update_deployment`: a named source component is not in
-  this deployment's cache. Run `browse_metadata` for its type and check the spelling against the
-  returned rows, then retry the add. Nothing else from that call was saved.
+- `out_of_scope` from `update_deployment`: the deployment scope excludes the names listed in
+  `excluded`; pick other components or ask the user to change the scope in the mtdt UI.
+  `identity_collision`: the same component is already selected under another spelling
+  (`conflicts`); remove that one first only if the user meant to replace it.
+  `invalid_component_name` lists names that cannot be saved (`invalid`); `scope_unavailable` means
+  the scope could not be checked. Nothing from that call was saved.
+- `type_refresh.failed` on a saved `update_deployment`: the selection was saved, but mtdt could not
+  start re-reading those types from that side. Ask the user to refresh them on the deployment in
+  mtdt before `check_deployment`.
+- `autocollect_deployment`: `collection_in_progress` means a different collection is still active;
+  read it, or cancel it only if the user chooses to. `org_unavailable`: re-authenticate the source
+  org in mtdt. `types_out_of_scope`: none of the passed types can be collected in the deployment
+  scope. A result past its 24-hour window or still partial is not proof that nothing changed.
 - `update_deployment` refusals change nothing: `nothing_to_change` (pass at least one field),
   `conflicting_changes` (the same component or Work Item on both the add and remove side),
   `invalid_test_level` (`tests_to_run` without `test_option: "specific"`, or `"specific"` with no
