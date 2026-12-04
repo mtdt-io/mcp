@@ -300,10 +300,12 @@ and documents). The same call can set the test level, caption, description and W
   if the user meant to replace it. Component edits need the source ready (`deployment_not_ready`);
   caption, description, test level and links work while it loads. The answer is the
   `get_deployment` card plus `changes`; `changed:false` means nothing differed.
-- After saving, mtdt re-reads the added types from the source and target, as Collect does in the
-  web app (`type_refresh`). `type_refresh.failed` lists the side and type it could not start: the
-  selection is saved, so ask the user to refresh those types on the deployment in mtdt before
-  `check_deployment`.
+- After saving, mtdt re-reads the added types from the Salesforce org of the source and target, as
+  Collect does in the web app (`type_refresh`; absent when neither side is an org). A git
+  repository, backup or archive side is not read again: a component committed after the deployment
+  last read the repository appears only after Refresh in the web app. `type_refresh.failed` lists
+  the side and type it could not start: the selection is saved, so ask the user to refresh those
+  types on the deployment in mtdt before `check_deployment`.
 - Saving follows the UI's last-save-wins model; there is no concurrent-edit check.
 - Read `get_deployment(deployment_id)` to confirm the saved composition. It lists at most 20
   components, deletions and partial selections per call; `component_count`, `deletion_count` and
