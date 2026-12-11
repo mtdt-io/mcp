@@ -7,8 +7,9 @@ description: Diagnose failed or stuck Salesforce deployments run through mtdt.io
 
 Start from `get_deployment_run` for the deployment — it returns the run's `state`, a one-line
 `outcome` and the failure details you need (`component_failures`, `test_failures`,
-`code_coverage_warnings`). It answers immediately: while `state` is `queued`, `running` or
-`finishing`, call it again every 15–30 s. `waiting` (approval or schedule) does not change by
+`code_coverage_warnings`). While `state` is `queued`, `running` or `finishing`, call it again with
+`wait_seconds` (up to 50: it answers as soon as the run leaves these states), or every 15–30 s
+without it. `waiting` (approval or schedule) does not change by
 polling — tell the user. `finishing` means Salesforce is done and post-deploy steps still run; if
 one of them fails the run turns `failed` with "Deployed to Salesforce, but a post-deploy step
 failed" — the metadata is on the target. A rollback that left some flows not rolled back is
@@ -107,7 +108,7 @@ concurrent edits are not detected or rejected.
   tests). A `hint` saying Work Item link changes failed means everything else WAS saved: retry only
   the ids in `changes.work_items.failed`.
 - `deployment_not_ready`: the archive selection is still being populated. Call
-  `get_deployment` every ~15s; retry once `ready` is `true`.
+  `get_deployment` with `wait_seconds` (up to 50) until `ready` is `true`, then retry.
 - `deployment_population_failed`: read `source.task.error` in `get_deployment` and fix the
   source as described below. Repeating the run cannot repair population.
 - `component_has_overrides`: the requested component has an existing partial selection/smart
@@ -155,7 +156,7 @@ concurrent edits are not detected or rejected.
 
 - `browse_metadata` returning `{ status: "retrieving", partial: true }` just means the retrieval
   is still running and the rows so far are an incomplete snapshot — call it again with the same
-  args (safe to repeat; duplicate tasks are impossible). `task_ids` names the JIT tasks still
+  args and `wait_seconds` (up to 50) — safe to repeat, duplicate tasks are impossible. `task_ids` names the JIT tasks still
   running. The names usually arrive within seconds — the answer then turns into
   `status: "names_ready"` and the list is complete — while the contents can take a couple of
   minutes more depending on type size.

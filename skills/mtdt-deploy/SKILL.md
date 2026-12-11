@@ -220,8 +220,9 @@ For the initial deployment, use `create_deployment` with the card IDs instead.
   another backup from `list_sources` with `kind: "backups"` (it lists only usable ones) or run
   `run_metadata_backup` first and wait for it to finish.
 - **Repo, backup or archive as the source?** The deployment is populated asynchronously — call
-  `get_deployment(deployment_id)` every ~15s until `ready` is `true` before browsing or validating;
-  a repo, backup or archive side can take several minutes. Each side (`source` / `target`) carries
+  `get_deployment(deployment_id)` with `wait_seconds` (up to 50) until `ready` is `true` before
+  browsing or validating: it answers as soon as both sides are ready or one failed, and a repo,
+  backup or archive side can take several minutes. Each side (`source` / `target`) carries
   its `readiness` and the population task behind it, so `"failed"` comes with `task.error` (a
   partial or unfinished backup has no archive to unpack; an org may need re-auth). A failed side
   does not recover by polling — tell the user the error and create a new deployment from a usable
@@ -240,7 +241,8 @@ For the initial deployment, use `create_deployment` with the card IDs instead.
   The retrieval status below describes the source, not whether one page holds every name.
 - If it returns `{ status: "retrieving", partial: true, task_ids }`, the retrieval is still
   running and `components` holds only what has landed so far — **call it again with the same
-  args** (safe to repeat; duplicates are impossible).
+  args and `wait_seconds`** (up to 50; without it the call waits 15 s) — safe to repeat,
+  duplicates are impossible.
 - `{ status: "names_ready", task_ids }` means every component **name** of the type is listed
   while Salesforce is still reading the contents. The list is complete: pick and save components
   now instead of polling. A validation started before the contents arrive reads them itself.
@@ -398,8 +400,10 @@ execution settings as the actual launch. For example, a validation with specific
   `deployment_not_ready` means archive selection is still populating: wait until `get_deployment` reports `ready`.
   Other rejects and recovery steps are covered by the `mtdt-troubleshoot` skill.
 - The launch returns `{ run_id, task_id, state, outcome }` right away. Follow it with
-  `get_deployment_run(deployment_id)`: it answers immediately, so **call it every 15–30 s while
-  `state` is `queued`, `running` or `finishing`**, never faster. `succeeded`, `failed` and
+  `get_deployment_run(deployment_id)` **while `state` is `queued`, `running` or `finishing`**: pass
+  `wait_seconds` (up to 50) and the call answers as soon as the run leaves these states, or with the
+  current state when the time runs out (`wait.stopped: "timed_out"`) — then call again the same way.
+  Without `wait_seconds` it answers at once: call it every 15–30 s, never faster. `succeeded`, `failed` and
   `cancelled` are final. When `state` is `waiting` (`waiting_for: "approval"` — an approver must
   act in mtdt; `"schedule"` — it starts at `scheduled_at`), **stop polling and tell the user**.
   A succeeded validation carries `quick_deploy_eligible`; when it is `false`,
@@ -427,7 +431,7 @@ execution settings as the actual launch. For example, a validation with specific
   target only after the user confirmed this specific deploy. Without direct permission but with
   approval permission they answer `state: "waiting", waiting_for: "approval"`.
 - `scheduled_at` is available on `execute_quick_deployment`; a full deploy returns `scheduling_not_supported`.
-- Follow the returned `run_id` with `get_deployment_run` every 15–30 s until terminal, or stop at waiting.
+- Follow the returned `run_id` with `get_deployment_run` (with `wait_seconds`, or every 15–30 s without it) until terminal, or stop at waiting.
 
 ## Deploying a local zip
 
@@ -448,7 +452,7 @@ into the conversation or pass its contents through tool calls.
    creates the archive (it shows up on the Archives page). It returns `archive_id`,
    `component_count` and `types` — counts only.
 4. `create_deployment` with `from_archive_id` = `archive_id` and `to_org_id`. Every component of
-   the archive is selected automatically; call `get_deployment` until `ready` is `true`. No
+   the archive is selected automatically; call `get_deployment` with `wait_seconds` until `ready` is `true`. No
    `browse_metadata` or `update_deployment` `add_components` is needed.
 5. `check_deployment` with `all_items: true`. When its `tests` lists the archive's own test
    classes, validate with `test_option: "specific"` and those tests: `"local"` also needs a 75%
@@ -473,8 +477,10 @@ deploy from the repo.
   run that saved composition; it cannot author those settings yet. Confirm intended target
   deletions with the user before launching a draft that contains them.
 - Every long operation has its own status: runs → `get_deployment_run`, retrievals →
-  `browse_metadata` / `get_deployment`, backups → `list_sources`, comparisons → `compare_orgs`.
-  There is no generic task poller.
+  `browse_metadata` / `get_deployment`, usage searches → `find_usages`, backups → `list_sources`,
+  comparisons → `compare_orgs`. There is no generic task poller. `get_deployment_run`,
+  `get_deployment`, `browse_metadata` and `find_usages` take `wait_seconds` (up to 50) and wait
+  inside the call.
 
 ## Adjacent intents on the same connection
 
@@ -485,6 +491,20 @@ deploy from the repo.
   wait and call it again with the same arguments; when `done` it gives counts per metadata type
   (only in source / only in target / different / same), and `types: [...]` lists the component
   names of those types. A git repo cannot be compared.
+- **"What uses these components?"** — before changing or deleting components, `find_usages` with
+  the `deployment_id` and up to 20 `components` as `{ type, name }` (exact names, as
+  `browse_metadata` lists them) finds their direct users, one level, in the deployment's source
+  org; a repo, backup or archive source answers `unsupported_source`. The call first loads the
+  metadata types the search reads (`status: "retrieving"`), then searches (`"running"`): call it
+  again with the same arguments and `wait_seconds` (up to 50) until `done` or `failed`. A repeated
+  call reuses an earlier search for the same components (`reused`, `age_minutes`); `start_new: true`
+  starts a new one (`"started"`), then call again without `start_new`. `done` gives `used_by`
+  (`{ type, name, uses, found_by }`), `used_by_total` and `used_by_by_type`; `not_found` lists
+  requested names the org does not have. Salesforce does not index the usages of some types
+  (layouts, flows, validation rules, workflow rules, record types): when `unchecked`,
+  `not_checkable` or `partially_checked` is present, an empty `used_by` does not mean nothing uses
+  the component, so tell the user what was not searched. `failed`: call again with
+  `start_new: true`.
 - **"Back up the org's metadata"** — `run_metadata_backup(org_id)` returns the new `backup_id`;
   follow it with `list_sources(kind: "backups", org_id, include_unusable: true)` every minute or
   two until it shows `usable_as_source: true`. A finished backup also becomes a valid deploy

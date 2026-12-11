@@ -1,8 +1,8 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-12-04T15:06:00Z",
-    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at 50e2a1ae (develop-local, release 2026-12-04 candidate, 27 tools); byte-identical to the local server tools/list by test-handshake-inproc.mjs",
+    "observedAt": "2026-12-11T14:30:00Z",
+    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at 1a878e95 (develop-local, release 2026-12-11 candidate, 28 tools); recorded tools/list of the local server",
     "live": false
   },
   "tools": [
@@ -948,7 +948,7 @@
     {
       "name": "get_deployment_run",
       "title": "Get Deployment Run",
-      "description": "Read one run of a deployment: the latest, or run_id (from get_deployment.recent_runs or a launch response). Answers immediately with state: \"queued\", \"running\" or \"finishing\" (Salesforce is done; post-deploy steps such as post-deploy Apex, flow activation or git push still run) — call again every 15-30 s, never faster; \"waiting\" (waiting_for \"approval\": an approver must act in mtdt; \"schedule\": it starts at scheduled_at) — stop polling and tell the user; \"succeeded\", \"failed\" and \"cancelled\" are final. outcome is the one line to report; for a failure read component_failures, test_failures and code_coverage_warnings. These three lists come 20 per call: component_failures_total, test_failures_total and code_coverage_warnings_total give the full counts, and while next_offset is present call again with offset=next_offset and the same run_id to read the next 20 of each; never report the first page as all failures. A rollback that left some flows not rolled back is \"failed\" with outcome \"Rollback PARTIALLY SUCCEEDED\"; post_deploy.flow_revert.failed_flows names them. For a validation, quick_deploy_eligible says whether execute_quick_deployment can deploy this selected snapshot, and quick_deploy_ineligible_reason says why not (no tests ran, older than 10 days, a newer deploy reached the org, it was already promoted, or its SF job ID is unavailable); Salesforce can still refuse if something else was deployed to the target meanwhile. Also returns test_level, counts, sf_deploy_id, folder_sharing_check, user_reference_check (users named in the deployed metadata that are missing or inactive in the target org, and what Salesforce does with each: outcome deploy_fails, replaced_by_deploy_user, kept or unverified), record_backup (the record backup before deploy, per object, with progress while it runs) and post_deploy results. A deployment without runs answers state \"no_run\". Read-only.",
+      "description": "Read one run of a deployment: the latest, or run_id (from get_deployment.recent_runs or a launch response). Answers with state: \"queued\", \"running\" or \"finishing\" (Salesforce is done; post-deploy steps such as post-deploy Apex, flow activation or git push still run) — still in progress: pass wait_seconds (up to 50) and the call answers as soon as the run leaves these states, or with the current state when the time runs out; without wait_seconds it answers at once, so call again every 15-30 s, never faster; \"waiting\" (waiting_for \"approval\": an approver must act in mtdt; \"schedule\": it starts at scheduled_at) — stop polling and tell the user; \"succeeded\", \"failed\" and \"cancelled\" are final. outcome is the one line to report; for a failure read component_failures, test_failures and code_coverage_warnings. These three lists come 20 per call: component_failures_total, test_failures_total and code_coverage_warnings_total give the full counts, and while next_offset is present call again with offset=next_offset and the same run_id to read the next 20 of each; never report the first page as all failures. A rollback that left some flows not rolled back is \"failed\" with outcome \"Rollback PARTIALLY SUCCEEDED\"; post_deploy.flow_revert.failed_flows names them. For a validation, quick_deploy_eligible says whether execute_quick_deployment can deploy this selected snapshot, and quick_deploy_ineligible_reason says why not (no tests ran, older than 10 days, a newer deploy reached the org, it was already promoted, or its SF job ID is unavailable); Salesforce can still refuse if something else was deployed to the target meanwhile. Also returns test_level, counts, sf_deploy_id, folder_sharing_check, user_reference_check (users named in the deployed metadata that are missing or inactive in the target org, and what Salesforce does with each: outcome deploy_fails, replaced_by_deploy_user, kept or unverified), record_backup (the record backup before deploy, per object, with progress while it runs) and post_deploy results. A deployment without runs answers state \"no_run\". Read-only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -965,6 +965,12 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds (0-50) for the operation to finish before answering. The answer comes as soon as waiting can no longer change it, so a finished, failed or blocked operation answers at once. On timeout the answer is the current status (wait.stopped \"timed_out\"): call again with wait_seconds. 0 answers at once. Default 0.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
           }
         },
         "required": [
@@ -1138,6 +1144,28 @@
               "type": "string"
             },
             "additionalProperties": {}
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "waited_seconds": {
+                "type": "number"
+              },
+              "stopped": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "timed_out",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "waited_seconds",
+              "stopped"
+            ],
+            "additionalProperties": false,
+            "description": "Present when the call waited (wait_seconds above 0). stopped: \"settled\" — waiting can no longer change the answer; \"timed_out\" — still in progress after wait_seconds, call again with wait_seconds; \"cancelled\" — the client cancelled the call."
           }
         },
         "required": [
@@ -2508,7 +2536,7 @@
     {
       "name": "get_deployment",
       "title": "Get Deployment",
-      "description": "Read one deployment: its two sides and whether they are ready, saved components, test level, linked Work Items and recent runs. Fields: caption, plain-text description, owner_is_you, source and target (kind, label, is_important/org_type for an org target) each with readiness \"ready\" | \"in_progress\" | \"failed\" and the population task behind it, ready (both sides ready), scope (null when the deployment has none and works with all metadata; otherwise its caption, built_in and rules, one per metadata type with components \"all\", listed names or name_patterns with *: only components these rules match are loaded from the source, so browse_metadata lists and update_deployment accepts only them, and fields and other parts of an object without a rule of their own follow the rule of their object; available:false means the scope cannot be read and the deployment works with all metadata; rules_unreadable means the scope rules are broken, fix them on the Scopes page; the scope is changed only in the mtdt UI), the saved composition as { type: [names] } with component_count, saved deletions and whether they run after the deploy, partial_selections (edit those only in the mtdt UI); components, deletions and partial_selections list at most 20 names per call, component_count, deletion_count and partial_selection_count are the full counts, component_count_by_type gives the count per type when there are more than 20 components, and while composition_next_offset is present call get_deployment again with composition_offset=composition_next_offset to read the next 20 of each; the test level (saved testOption, or \"local\" when none is saved, which is what validate_deployment uses; change it with update_deployment), linked Work Items, latest_run and the 5 most recent runs as { run_id, state, waiting_for, is_validation, outcome } (the same summary list_deployments and get_deployment_run give). create_deployment returns this same card. While a side is in_progress, wait ~15s and call again before browsing or validating: a repo, backup or archive side can take several minutes. A failed side will not recover by polling: read its task.error and the hint (backup source: pick a finished backup that has an archive, or create a new deployment; org side: re-authenticate it and press Refresh in the web app). Read-only.",
+      "description": "Read one deployment: its two sides and whether they are ready, saved components, test level, linked Work Items and recent runs. Fields: caption, plain-text description, owner_is_you, source and target (kind, label, is_important/org_type for an org target) each with readiness \"ready\" | \"in_progress\" | \"failed\" and the population task behind it, ready (both sides ready), scope (null when the deployment has none and works with all metadata; otherwise its caption, built_in and rules, one per metadata type with components \"all\", listed names or name_patterns with *: only components these rules match are loaded from the source, so browse_metadata lists and update_deployment accepts only them, and fields and other parts of an object without a rule of their own follow the rule of their object; available:false means the scope cannot be read and the deployment works with all metadata; rules_unreadable means the scope rules are broken, fix them on the Scopes page; the scope is changed only in the mtdt UI), the saved composition as { type: [names] } with component_count, saved deletions and whether they run after the deploy, partial_selections (edit those only in the mtdt UI); components, deletions and partial_selections list at most 20 names per call, component_count, deletion_count and partial_selection_count are the full counts, component_count_by_type gives the count per type when there are more than 20 components, and while composition_next_offset is present call get_deployment again with composition_offset=composition_next_offset to read the next 20 of each; the test level (saved testOption, or \"local\" when none is saved, which is what validate_deployment uses; change it with update_deployment), linked Work Items, latest_run and the 5 most recent runs as { run_id, state, waiting_for, is_validation, outcome } (the same summary list_deployments and get_deployment_run give). create_deployment returns this same card. While a side is in_progress, call get_deployment again with wait_seconds (up to 50; it answers as soon as both sides are ready or one failed) before browsing or validating: a repo, backup or archive side can take several minutes. A failed side will not recover by polling: read its task.error and the hint (backup source: pick a finished backup that has an archive, or create a new deployment; org side: re-authenticate it and press Refresh in the web app). Read-only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2521,6 +2549,12 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds (0-50) for the operation to finish before answering. The answer comes as soon as waiting can no longer change it, so a finished, failed or blocked operation answers at once. On timeout the answer is the current status (wait.stopped \"timed_out\"): call again with wait_seconds. 0 answers at once. Default 0.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
           }
         },
         "required": [
@@ -3012,6 +3046,28 @@
           },
           "hint": {
             "type": "string"
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "waited_seconds": {
+                "type": "number"
+              },
+              "stopped": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "timed_out",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "waited_seconds",
+              "stopped"
+            ],
+            "additionalProperties": false,
+            "description": "Present when the call waited (wait_seconds above 0). stopped: \"settled\" — waiting can no longer change the answer; \"timed_out\" — still in progress after wait_seconds, call again with wait_seconds; \"cancelled\" — the client cancelled the call."
           }
         },
         "required": [
@@ -3712,7 +3768,7 @@
     {
       "name": "browse_metadata",
       "title": "Browse Metadata",
-      "description": "List the components a deployment can deploy, one metadata type at a time, reading them from the source when needed; this is the only way to see them. Browse the components of ONE metadata type on the deployment's SOURCE side (org, git repo, or metadata backup — resolved automatically from the deployment; pass org_id only to browse a specific org side, e.g. the target). Optional server-side filters: name_contains / modified_since / modified_by. Returns one row per COMPONENT { name, type, last_modified, last_modified_by, change_authors? }, most-recently-modified first, paginated (page / page_size; default 25, maximum 200). total is the full matching component count; follow next_page with the same filters to read more. Retrieval status describes source completeness, not whether this page contains every name. For org sources, uncached metadata is retrieved on first call with a short poll (~15s): as soon as every component name is listed it returns { status:\"names_ready\", components, task_ids } while Salesforce still reads the contents — the name listing is complete across pages, so pick from this page or follow next_page and save components right away. Before that it returns { status:\"retrieving\", partial:true, components (the partial set so far), task_ids } — call browse_metadata again with the same args (idempotent, dedupe-safe) until status is \"names_ready\" or \"ready\" (0 components is a valid ready). Treat the list as complete only at \"names_ready\" or \"ready\". If the retrieval fails on the Salesforce side for part of the type you get { status:\"retrieval_failed\", failed_tasks:[{id,status,error}], components }: the component NAMES are complete, some bodies may not have been read yet. mtdt retries the retrieval automatically (up to 3 times) — call browse_metadata again to get the list; if the failure keeps repeating, report the error to the user. A repo or backup source is prepared after the deployment is created: wait for get_deployment ready:true first. Until then browse_metadata answers status:\"retrieving\" (or \"retrieval_failed\" with the reason when the source could not be prepared). Unknown types return a structured reject with did_you_mean suggestions.",
+      "description": "List the components a deployment can deploy, one metadata type at a time, reading them from the source when needed; this is the only way to see them. Browse the components of ONE metadata type on the deployment's SOURCE side (org, git repo, or metadata backup — resolved automatically from the deployment; pass org_id only to browse a specific org side, e.g. the target). Optional server-side filters: name_contains / modified_since / modified_by. Returns one row per COMPONENT { name, type, last_modified, last_modified_by, change_authors? }, most-recently-modified first, paginated (page / page_size; default 25, maximum 200). total is the full matching component count; follow next_page with the same filters to read more. Retrieval status describes source completeness, not whether this page contains every name. For org sources, uncached metadata is retrieved on first call, which waits for it up to wait_seconds (default 15): as soon as every component name is listed it returns { status:\"names_ready\", components, task_ids } while Salesforce still reads the contents — the name listing is complete across pages, so pick from this page or follow next_page and save components right away. Before that it returns { status:\"retrieving\", partial:true, components (the partial set so far), task_ids } — call browse_metadata again with the same args and wait_seconds (idempotent, dedupe-safe) until status is \"names_ready\" or \"ready\" (0 components is a valid ready). Treat the list as complete only at \"names_ready\" or \"ready\". If the retrieval fails on the Salesforce side for part of the type you get { status:\"retrieval_failed\", failed_tasks:[{id,status,error}], components }: the component NAMES are complete, some bodies may not have been read yet. mtdt retries the retrieval automatically (up to 3 times) — call browse_metadata again to get the list; if the failure keeps repeating, report the error to the user. A repo or backup source is prepared after the deployment is created: wait for get_deployment ready:true first. Until then browse_metadata answers status:\"retrieving\" (or \"retrieval_failed\" with the reason when the source could not be prepared). Unknown types return a structured reject with did_you_mean suggestions.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3755,6 +3811,12 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 200
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds (0-50) for the operation to finish before answering. The answer comes as soon as waiting can no longer change it, so a finished, failed or blocked operation answers at once. On timeout the answer is the current status (wait.stopped \"timed_out\"): call again with wait_seconds. 0 answers at once. Default 15.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
           }
         },
         "required": [
@@ -3822,6 +3884,28 @@
           },
           "hint": {
             "type": "string"
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "waited_seconds": {
+                "type": "number"
+              },
+              "stopped": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "timed_out",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "waited_seconds",
+              "stopped"
+            ],
+            "additionalProperties": false,
+            "description": "Present when the call waited (wait_seconds above 0). stopped: \"settled\" — waiting can no longer change the answer; \"timed_out\" — still in progress after wait_seconds, call again with wait_seconds; \"cancelled\" — the client cancelled the call."
           }
         },
         "additionalProperties": {}
@@ -3831,6 +3915,203 @@
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "find_usages",
+      "title": "Find Usages",
+      "description": "Find what uses given components before changing or deleting them: the direct users (one level) of up to 20 components, searched in the deployment's SOURCE org. Pass components as [{ type, name }] with exact names (browse_metadata lists them). The search runs in the background: the call loads the metadata types it reads from the org first (status \"retrieving\"), then starts the search (status \"running\"); pass wait_seconds (up to 50) and call again with the same arguments until status is \"done\" or \"failed\". It returns the latest search for the same components (reused, age_minutes) unless start_new:true, which starts a new one (status \"started\"; then call again without start_new). done: used_by [{ type, name, uses, found_by }] with used_by_total and used_by_by_type; not_found lists requested components the org does not have; unchecked, not_checkable and partially_checked say what could not be searched — Salesforce does not index the usages of some types (layouts, flows, validation rules, workflow rules, record types), so an empty used_by is not proof that nothing uses them. failed: call again with start_new:true. Needs an org source; read-only for the org.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deployment_id": {
+            "type": "number",
+            "description": "Deployment ID. Usages are searched in its SOURCE org."
+          },
+          "components": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Metadata type, e.g. \"fields\", \"classes\" or \"layouts\" (\"CustomField\" is fuzzy-resolved)."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Exact component name as browse_metadata lists it, e.g. \"Account.Region__c\" for a field."
+                }
+              },
+              "required": [
+                "type",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Components to find the direct users of (up to 20)."
+          },
+          "start_new": {
+            "description": "Run a new search instead of returning the latest one for the same components.",
+            "type": "boolean"
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds (0-50) for the operation to finish before answering. The answer comes as soon as waiting can no longer change it, so a finished, failed or blocked operation answers at once. On timeout the answer is the current status (wait.stopped \"timed_out\"): call again with wait_seconds. 0 answers at once. Default 15.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "deployment_id",
+          "components"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "\"retrieving\" (loading the metadata types the search reads), \"running\" (the search runs), \"started\" (start_new started a search; call again without start_new), \"done\" or \"failed\".",
+            "type": "string"
+          },
+          "analysis_id": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "reused": {
+            "type": "boolean"
+          },
+          "age_minutes": {
+            "description": "reused: minutes since this search started.",
+            "type": "number"
+          },
+          "types_loading": {
+            "description": "retrieving: the metadata types still loading from the source org.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "task_ids": {
+            "description": "retrieving: the retrieval task ids still running.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "used_by": {
+            "description": "done: one row per direct user { type, name, uses: [{ type, name }], found_by, not_retrieved? }, sorted by type and name, at most 100.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "used_by_total": {
+            "type": "number"
+          },
+          "used_by_by_type": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "not_found": {
+            "description": "Requested components the source org does not have under that exact name: [{ type, name }].",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "unchecked": {
+            "description": "done: [{ type, reason }] for types searched only partly — not_loaded, retrieval_failed or salesforce_index_only.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "not_checkable": {
+            "description": "done: [{ type, name }] whose usages could not be searched at all.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "partially_checked": {
+            "description": "done: [{ type, name, searched }] whose usages were searched only where searched says.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "error": {
+            "description": "\"not_found\", \"unsupported_source\" or \"unknown_metadata_type\" (see did_you_mean).",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "waited_seconds": {
+                "type": "number"
+              },
+              "stopped": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "timed_out",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "waited_seconds",
+              "stopped"
+            ],
+            "additionalProperties": false,
+            "description": "Present when the call waited (wait_seconds above 0). stopped: \"settled\" — waiting can no longer change the answer; \"timed_out\" — still in progress after wait_seconds, call again with wait_seconds; \"cancelled\" — the client cancelled the call."
+          }
+        },
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Find Usages",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
         "openWorldHint": true
       }
     },
