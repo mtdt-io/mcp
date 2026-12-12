@@ -1,8 +1,8 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-12-11T14:30:00Z",
-    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at 1a878e95 (develop-local, release 2026-12-11 candidate, 28 tools); recorded tools/list of the local server",
+    "observedAt": "2026-12-12T23:30:00Z",
+    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at 87e2b886 (develop-local, release 2026-12-12 candidate, 30 tools); recorded tools/list of the local server",
     "live": false
   },
   "tools": [
@@ -3370,6 +3370,212 @@
         "destructiveHint": true,
         "idempotentHint": false,
         "openWorldHint": true
+      }
+    },
+    {
+      "name": "run_record_backup",
+      "title": "Run Record Backup",
+      "description": "Back up the RECORDS of the given objects of an org (the org id from list_orgs), outside a deployment. The limit is 10 backups per call including those already running. CSV and smart count separately. If the total exceeds this limit, too_many_backups is returned before anything is created or started. Retry with fewer objects. Each object is backed up by every record backup the org already has for it (CSV and smart); an object without one gets a new manual CSV record backup, which never runs on a schedule. A backup of an object that is already running is not started again: its run is returned with already_running:true. Returns run_ids and the per-object status at once; the backup itself takes minutes, or longer on large objects. Follow it with get_record_backup(org_id, run_ids) and wait_seconds. Refuses unknown_objects_to_backup (an object the org does not have), objects_to_backup_check_failed (the object list of the org could not be read), permission_denied (record_backups.view, record_backups.add or record_backups.run) or not_found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "Org ID (the id from list_orgs)."
+          },
+          "objects": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Up to 10 backups per call, counting CSV and smart separately. API names of the objects whose RECORDS to back up, e.g. [\"Account\", \"Invoice__c\"] (case-insensitive). Each must exist on the org, otherwise unknown_objects_to_backup and nothing starts."
+          }
+        },
+        "required": [
+          "org_id",
+          "objects"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "org_id": {
+            "type": "string"
+          },
+          "status": {
+            "description": "\"running\" while any object is queued or running; then \"done\", or \"failed\" when an object failed or was cancelled.",
+            "type": "string"
+          },
+          "objects": {
+            "description": "One row per backup run: { object, status (queued / running / done / failed / cancelled), run_id, backup_type (csv / smart), started_at, already_running?, records?, planned_records?, records_retrieved?, error? }. An object with both a CSV and a smart backup has a row for each.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "run_ids": {
+            "description": "Pass to get_record_backup.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "hint": {
+            "type": "string"
+          },
+          "error": {
+            "description": "\"not_found\", \"permission_denied\", \"too_many_backups\", \"unknown_objects_to_backup\" (see unknown_objects) or \"objects_to_backup_check_failed\" (the object list of the org could not be read).",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "unknown_objects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Run Record Backup",
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "get_record_backup",
+      "title": "Get Record Backup",
+      "description": "Read the state of record backup runs started with run_record_backup. status \"running\": some object is still queued or running; pass wait_seconds (up to 50) and the call answers as soon as every run finished, or with the current state when the time runs out; without wait_seconds call again every minute or two. \"done\" and \"failed\" are final. Per object: status, records (backed up), planned_records and records_retrieved while it runs, error when it failed or was cancelled, and started_at. A run that stays running for hours may be stuck: tell the user to check it under Record Backups in mtdt. Run ids that are not runs of this org or not visible to you come back in not_found_run_ids. Read-only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$",
+            "description": "The org passed to run_record_backup."
+          },
+          "run_ids": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "description": "run_ids returned by run_record_backup."
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds (0-50) for the operation to finish before answering. The answer comes as soon as waiting can no longer change it, so a finished, failed or blocked operation answers at once. On timeout the answer is the current status (wait.stopped \"timed_out\"): call again with wait_seconds. 0 answers at once. Default 0.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "org_id",
+          "run_ids"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "org_id": {
+            "type": "string"
+          },
+          "status": {
+            "description": "\"running\" while any object is queued or running; then \"done\", or \"failed\" when an object failed or was cancelled.",
+            "type": "string"
+          },
+          "objects": {
+            "description": "One row per backup run: { object, status (queued / running / done / failed / cancelled), run_id, backup_type (csv / smart), started_at, already_running?, records?, planned_records?, records_retrieved?, error? }. An object with both a CSV and a smart backup has a row for each.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "run_ids": {
+            "description": "Pass to get_record_backup.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "hint": {
+            "type": "string"
+          },
+          "error": {
+            "description": "\"not_found\", \"permission_denied\", \"too_many_backups\", \"unknown_objects_to_backup\" (see unknown_objects) or \"objects_to_backup_check_failed\" (the object list of the org could not be read).",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "unknown_objects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_found_run_ids": {
+            "description": "Requested run_ids that are not runs of this org or not visible to you.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "waited_seconds": {
+                "type": "number"
+              },
+              "stopped": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "timed_out",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "waited_seconds",
+              "stopped"
+            ],
+            "additionalProperties": false,
+            "description": "Present when the call waited (wait_seconds above 0). stopped: \"settled\" — waiting can no longer change the answer; \"timed_out\" — still in progress after wait_seconds, call again with wait_seconds; \"cancelled\" — the client cancelled the call."
+          }
+        },
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Get Record Backup",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
       }
     },
     {

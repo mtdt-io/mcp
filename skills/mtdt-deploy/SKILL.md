@@ -515,6 +515,15 @@ deploy from the repo.
   the target org: otherwise the call answers `unknown_objects_to_backup` with `unknown_objects`
   and creates nothing, so fix the names and call again. `get_deployment_run` reports the backup
   progress in `record_backup`.
+- **"Back up the records of these objects"** (outside a deployment) — `run_record_backup(org_id,
+  objects)` runs every record backup the org already has for each object (CSV and smart); an object
+  without one gets a new manual CSV backup that never runs on a schedule. At most 10 backups per
+  call, running ones included and CSV and smart counted separately: `too_many_backups` starts
+  nothing, so retry with fewer objects. An object whose backup is already running is not started
+  again (`already_running: true`). Follow the returned `run_ids` with
+  `get_record_backup(org_id, run_ids, wait_seconds)` (up to 50) while `status` is `"running"`;
+  `"done"` and `"failed"` are final, and a run that stays running for hours may be stuck — tell
+  the user to check it under Record Backups in mtdt.
 - **"What was deployed to this org?"** — `get_org_deploy_log(org_id)` lists the deploys and
   validations of the last 30 days (up to a year with `from` / `to`), made from mtdt or outside it,
   newest first, 20 per page (`next_offset` for more). Each row says when, who, the outcome and the

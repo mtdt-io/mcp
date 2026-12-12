@@ -36,15 +36,15 @@ review evidence and directory prerequisites separately from package validity; us
 Use `--tools-json /path/to/export.json` to inspect a fresh tools/list export. That option does
 not turn a local inventory into proof that every tool was exercised.
 
-The maintained inventory contains the 28 tools of `mtdt-backend/mcp/test-snapshots/tools-list.json`
+The maintained inventory contains the 30 tools of `mtdt-backend/mcp/test-snapshots/tools-list.json`
 (the recorded tools/list of the local server) and is marked `live: false`: deployments
 (list, create, get, update — components, Apex test level, caption, description, Work Item links —,
 browse metadata, Auto Collect of recent source changes, pre-deploy checks, usages of components in the source org), runs (validate, execute — mtdt quick-deploys an eligible
 validation by itself —, get run), Work Items (projects with environments, list/search, get,
 create, update incl. archive/restore, promote with dry run), org history (the deploy log of
 an org, inside and outside mtdt, and its Setup changes from the collected audit trail), and
-sources and service tools (orgs with search, repos/backups/archives, org comparison, metadata backup, archive upload and
-registration), and `get_workflow_deployment_recipe`, which returns the same deploy workflow as the
+sources and service tools (orgs with search, repos/backups/archives, org comparison, metadata backup,
+record backup of chosen objects with its progress, archive upload and registration), and `get_workflow_deployment_recipe`, which returns the same deploy workflow as the
 server instructions as structured data, and `send_feedback`, which sends a short text about the
 server itself to the mtdt team. The supplied deploy skill explains Work Items, reusable deployment drafts and
 individual runs. The review cases follow browse → save → inspect → check → dry run → launch by
