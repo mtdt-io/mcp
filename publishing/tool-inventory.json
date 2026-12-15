@@ -1,8 +1,8 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-12-12T23:30:00Z",
-    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at 87e2b886 (develop-local, release 2026-12-12 candidate, 30 tools); recorded tools/list of the local server",
+    "observedAt": "2026-12-15T14:30:00Z",
+    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at 34fb34a4 (develop-local, release 2026-12-15 candidate, 30 tools); recorded tools/list of the local server",
     "live": false
   },
   "tools": [
@@ -4127,7 +4127,7 @@
     {
       "name": "find_usages",
       "title": "Find Usages",
-      "description": "Find what uses given components before changing or deleting them: the direct users (one level) of up to 20 components, searched in the deployment's SOURCE org. Pass components as [{ type, name }] with exact names (browse_metadata lists them). The search runs in the background: the call loads the metadata types it reads from the org first (status \"retrieving\"), then starts the search (status \"running\"); pass wait_seconds (up to 50) and call again with the same arguments until status is \"done\" or \"failed\". It returns the latest search for the same components (reused, age_minutes) unless start_new:true, which starts a new one (status \"started\"; then call again without start_new). done: used_by [{ type, name, uses, found_by }] with used_by_total and used_by_by_type; not_found lists requested components the org does not have; unchecked, not_checkable and partially_checked say what could not be searched — Salesforce does not index the usages of some types (layouts, flows, validation rules, workflow rules, record types), so an empty used_by is not proof that nothing uses them. failed: call again with start_new:true. Needs an org source; read-only for the org.",
+      "description": "Find what uses given components before changing or deleting them: the direct users (one level) of up to 20 components, searched in the deployment's SOURCE org. Pass components as [{ type, name }] with exact names (browse_metadata lists them). The search runs in the background: the call loads the metadata types it reads from the org first (status \"retrieving\"), then starts the search (status \"running\"); pass wait_seconds (up to 50) and call again with the same arguments until status is \"done\" or \"failed\". It returns the latest search for the same components (reused, age_minutes) unless start_new:true, which starts a new one (status \"started\"; then call again without start_new). done: used_by [{ type, name, uses, found_by }] with used_by_total and used_by_by_type; not_found lists requested components the org does not have. failed: call again with start_new:true. Needs an org source; read-only for the org.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4236,39 +4236,6 @@
           },
           "not_found": {
             "description": "Requested components the source org does not have under that exact name: [{ type, name }].",
-            "type": "array",
-            "items": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            }
-          },
-          "unchecked": {
-            "description": "done: [{ type, reason }] for types searched only partly — not_loaded, retrieval_failed or salesforce_index_only.",
-            "type": "array",
-            "items": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            }
-          },
-          "not_checkable": {
-            "description": "done: [{ type, name }] whose usages could not be searched at all.",
-            "type": "array",
-            "items": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            }
-          },
-          "partially_checked": {
-            "description": "done: [{ type, name, searched }] whose usages were searched only where searched says.",
             "type": "array",
             "items": {
               "type": "object",

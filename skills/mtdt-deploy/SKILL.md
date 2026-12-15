@@ -500,11 +500,7 @@ deploy from the repo.
   call reuses an earlier search for the same components (`reused`, `age_minutes`); `start_new: true`
   starts a new one (`"started"`), then call again without `start_new`. `done` gives `used_by`
   (`{ type, name, uses, found_by }`), `used_by_total` and `used_by_by_type`; `not_found` lists
-  requested names the org does not have. Salesforce does not index the usages of some types
-  (layouts, flows, validation rules, workflow rules, record types): when `unchecked`,
-  `not_checkable` or `partially_checked` is present, an empty `used_by` does not mean nothing uses
-  the component, so tell the user what was not searched. `failed`: call again with
-  `start_new: true`.
+  requested names the org does not have. `failed`: call again with `start_new: true`.
 - **"Back up the org's metadata"** — `run_metadata_backup(org_id)` returns the new `backup_id`;
   follow it with `list_sources(kind: "backups", org_id, include_unusable: true)` every minute or
   two until it shows `usable_as_source: true`. A finished backup also becomes a valid deploy
