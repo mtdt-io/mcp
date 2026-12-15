@@ -1,8 +1,8 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-12-15T14:30:00Z",
-    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at 34fb34a4 (develop-local, release 2026-12-15 candidate, 30 tools); recorded tools/list of the local server",
+    "observedAt": "2026-12-15T19:45:00Z",
+    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at 1b19ee94 (develop-local, release 2026-12-15 candidate, 30 tools); recorded tools/list of the local server",
     "live": false
   },
   "tools": [
@@ -3237,7 +3237,7 @@
             "additionalProperties": {}
           },
           "dependencies": {
-            "description": "missing: source components the selection depends on that are not saved, required ones first; add_with is the update_deployment call that adds them. required: true (with required_by) marks a component the target org does not have while a selected component references it — the deploy most likely fails without it. not_addable: such components mtdt cannot add from the source, with reason package (install or upgrade the package on the target, or remove the reference), not_in_source (the source lacks it too: remove the reference) or other (the target lacks it: add it from the source if it is there, or remove the reference). required counts both; it is only reported at depth \"full\".",
+            "description": "missing: source components the selection depends on that are not saved, required ones first; add_with is the update_deployment call that adds them. required: true (with required_by) marks a component the target org does not have while a selected component references it — the deploy most likely fails without it. not_addable: such components mtdt cannot add from the source, with reason package (install or upgrade the package on the target, or remove the reference), not_in_source (the source lacks it too: remove the reference), not_retrieved (Salesforce does not return it from an org, problem has its message: fix that in the org, or remove the reference) or other (the target lacks it: add it from the source if it is there, or remove the reference). required counts both; it is only reported at depth \"full\".",
             "type": "object",
             "propertyNames": {
               "type": "string"

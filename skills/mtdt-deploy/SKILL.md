@@ -342,7 +342,10 @@ an empty one answers `empty_selection`, and a source still loading answers `depl
   calls it Highly recommended, and the deploy most likely fails without it, so report these first.
   `not_addable` lists such components mtdt cannot add from the source, with `reason`: `package`
   (install or upgrade the package on the target, or remove the reference), `not_in_source` (the
-  source lacks it too: remove the reference) or `other`. `required` counts both; `depth: "fast"`
+  source lacks it too: remove the reference), `not_retrieved` (Salesforce does not return it from
+  an org; `problem` has its message: fix that in the org, or remove the reference) or `other`.
+  mtdt does not offer a component Salesforce did not return, or an installed or managed one, in
+  `missing` or `add_with`. `required` counts both; `depth: "fast"`
   leaves the marks out because they query the target org.
 - `target_conflicts` — components changed, deleted or created on the target since mtdt read them.
   A deploy would overwrite them: treat a conflict as a stop-and-ask. `not_verifiable` says what
