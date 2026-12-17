@@ -342,7 +342,10 @@ an empty one answers `empty_selection`, and a source still loading answers `depl
   calls it Highly recommended, and the deploy most likely fails without it, so report these first.
   `not_addable` lists such components mtdt cannot add from the source, with `reason`: `package`
   (install or upgrade the package on the target, or remove the reference), `not_in_source` (the
-  source lacks it too: remove the reference) or `other`. `required` counts both; `depth: "fast"`
+  source lacks it too: remove the reference), `not_retrieved` (Salesforce does not return it from
+  an org; `problem` has its message: fix that in the org, or remove the reference) or `other`.
+  mtdt does not offer a component Salesforce did not return, or an installed or managed one, in
+  `missing` or `add_with`. `required` counts both; `depth: "fast"`
   leaves the marks out because they query the target org.
 - `target_conflicts` — components changed, deleted or created on the target since mtdt read them.
   A deploy would overwrite them: treat a conflict as a stop-and-ask. `not_verifiable` says what
@@ -500,11 +503,7 @@ deploy from the repo.
   call reuses an earlier search for the same components (`reused`, `age_minutes`); `start_new: true`
   starts a new one (`"started"`), then call again without `start_new`. `done` gives `used_by`
   (`{ type, name, uses, found_by }`), `used_by_total` and `used_by_by_type`; `not_found` lists
-  requested names the org does not have. Salesforce does not index the usages of some types
-  (layouts, flows, validation rules, workflow rules, record types): when `unchecked`,
-  `not_checkable` or `partially_checked` is present, an empty `used_by` does not mean nothing uses
-  the component, so tell the user what was not searched. `failed`: call again with
-  `start_new: true`.
+  requested names the org does not have. `failed`: call again with `start_new: true`.
 - **"Back up the org's metadata"** — `run_metadata_backup(org_id)` returns the new `backup_id`;
   follow it with `list_sources(kind: "backups", org_id, include_unusable: true)` every minute or
   two until it shows `usable_as_source: true`. A finished backup also becomes a valid deploy
