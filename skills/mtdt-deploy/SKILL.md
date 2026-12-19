@@ -354,9 +354,12 @@ an empty one answers `empty_selection`, and a source still loading answers `depl
   that saves them as the test level, or pass them to a single validation as `test_option: "specific"`.
 
 Everything is **advisory** — nothing blocks a deploy — but report warnings, missing dependencies
-(required ones first) and conflicts to the user BEFORE validating. `summary` counts each part. `depth: "fast"` runs only
-the database-backed parts; `checks: [...]` runs a subset. Parts that do not finish inside the time
-budget come back in `pending`: call again with `checks` set to them. Lists longer than 20 are cut
+(required ones first) and conflicts to the user BEFORE validating. `summary` counts each part. `depth: "fast"` skips
+the parts that query the target org; `checks: [...]` runs a subset. Dependencies identical on the
+target are left out; `dependencies.pending_total` counts the ones still being compared with the
+target, which are not in `missing` or `add_with` yet. Parts that are not finished (the time budget
+ran out, or dependencies is still comparing) come back in `pending`: call again with `checks` set
+to them, or pass `wait_seconds` (up to 50) to wait inside the call. Lists longer than 20 are cut
 (`total` says how many). For a deployment created from an archive the saved selection already holds
 every archive component; `all_items: true` checks the whole archive explicitly.
 
@@ -482,8 +485,8 @@ deploy from the repo.
 - Every long operation has its own status: runs → `get_deployment_run`, retrievals →
   `browse_metadata` / `get_deployment`, usage searches → `find_usages`, backups → `list_sources`,
   comparisons → `compare_orgs`. There is no generic task poller. `get_deployment_run`,
-  `get_deployment`, `browse_metadata` and `find_usages` take `wait_seconds` (up to 50) and wait
-  inside the call.
+  `get_deployment`, `check_deployment`, `browse_metadata` and `find_usages` take `wait_seconds`
+  (up to 50) and wait inside the call.
 
 ## Adjacent intents on the same connection
 
