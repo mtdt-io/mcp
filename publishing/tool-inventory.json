@@ -1,8 +1,8 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-12-18T17:00:00Z",
-    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at f1eaa60d (develop-local, release 2026-12-18 candidate, 33 tools; the 3 Guard tools are hidden unless MCP_GUARD_ENABLED=true and are left out, 30 tools); recorded tools/list of the local server",
+    "observedAt": "2026-12-24T13:50:00Z",
+    "source": "mtdt-backend/mcp/test-snapshots/tools-list.json at ca731bd7 (develop-local, release 2026-12-24 candidate, 34 tools; the 3 Guard tools are hidden unless MCP_GUARD_ENABLED=true and are left out, 31 tools); recorded tools/list of the local server",
     "live": false
   },
   "tools": [
@@ -4002,21 +4002,23 @@
     {
       "name": "browse_metadata",
       "title": "Browse Metadata",
-      "description": "List the components a deployment can deploy, one metadata type at a time, reading them from the source when needed; this is the only way to see them. Browse the components of ONE metadata type on the deployment's SOURCE side (org, git repo, or metadata backup — resolved automatically from the deployment; pass org_id only to browse a specific org side, e.g. the target). Optional server-side filters: name_contains / modified_since / modified_by. Returns one row per COMPONENT { name, type, last_modified, last_modified_by, change_authors? }, most-recently-modified first, paginated (page / page_size; default 25, maximum 200). total is the full matching component count; follow next_page with the same filters to read more. Retrieval status describes source completeness, not whether this page contains every name. For org sources, uncached metadata is retrieved on first call, which waits for it up to wait_seconds (default 15): as soon as every component name is listed it returns { status:\"names_ready\", components, task_ids } while Salesforce still reads the contents — the name listing is complete across pages, so pick from this page or follow next_page and save components right away. Before that it returns { status:\"retrieving\", partial:true, components (the partial set so far), task_ids } — call browse_metadata again with the same args and wait_seconds (idempotent, dedupe-safe) until status is \"names_ready\" or \"ready\" (0 components is a valid ready). Treat the list as complete only at \"names_ready\" or \"ready\". If the retrieval fails on the Salesforce side for part of the type you get { status:\"retrieval_failed\", failed_tasks:[{id,status,error}], components }: the component NAMES are complete, some bodies may not have been read yet. mtdt retries the retrieval automatically (up to 3 times) — call browse_metadata again to get the list; if the failure keeps repeating, report the error to the user. A repo or backup source is prepared after the deployment is created: wait for get_deployment ready:true first. Until then browse_metadata answers status:\"retrieving\" (or \"retrieval_failed\" with the reason when the source could not be prepared). Unknown types return a structured reject with did_you_mean suggestions.",
+      "description": "List the components of an org or of a deployment, one metadata type at a time, reading them from the source when needed; this is the only way to see them. Pass org_id alone to list what an org has without a deployment (a list older than 5 minutes is read from the org again), or deployment_id to list what that deployment can deploy. Use page_size 200 to read a long list in fewer calls. With deployment_id it browses the components of ONE metadata type on the deployment's SOURCE side (org, git repo, or metadata backup — resolved automatically from the deployment; add org_id only to browse a specific org side, e.g. the target). Optional server-side filters: name_contains / modified_since / modified_by. Returns one row per COMPONENT { name, type, last_modified, last_modified_by, change_authors? }, most-recently-modified first, paginated (page / page_size; default 25, maximum 200). total is the full matching component count; follow next_page with the same filters to read more. Retrieval status describes source completeness, not whether this page contains every name. For org sources, uncached metadata is retrieved on first call, which waits for it up to wait_seconds (default 15): as soon as every component name is listed it returns { status:\"names_ready\", components, task_ids } while Salesforce still reads the contents — the name listing is complete across pages, so pick from this page or follow next_page and save components right away. Before that it returns { status:\"retrieving\", partial:true, components (the partial set so far), task_ids } — call browse_metadata again with the same args and wait_seconds (idempotent, dedupe-safe) until status is \"names_ready\" or \"ready\" (0 components is a valid ready). Components of installed managed packages are not listed: their absence does not mean the org lacks them. Treat the list as complete only at \"names_ready\" or \"ready\". If the retrieval fails on the Salesforce side for part of the type you get { status:\"retrieval_failed\", failed_tasks:[{id,status,error}], components }: the component NAMES are complete, some bodies may not have been read yet. mtdt retries the retrieval automatically (up to 3 times) — call browse_metadata again to get the list; if the failure keeps repeating, report the error to the user. A repo or backup source is prepared after the deployment is created: wait for get_deployment ready:true first. Until then browse_metadata answers status:\"retrieving\" (or \"retrieval_failed\" with the reason when the source could not be prepared). Unknown types return a structured reject with did_you_mean suggestions.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "deployment_id": {
-            "type": "number",
-            "description": "Deployment ID."
+            "description": "Deployment ID. Omit it and pass org_id to list the components of an org without a deployment.",
+            "type": "number"
           },
           "metadata_type": {
             "type": "string",
             "description": "Metadata type to browse, e.g. \"classes\" (\"ApexClass\" is fuzzy-resolved). One type per call (mirrors the wizard)."
           },
           "org_id": {
-            "description": "Org to browse. Defaults to the deployment's SOURCE org.",
-            "type": "string"
+            "description": "With deployment_id: the side of that deployment to browse (default: its SOURCE org). Without deployment_id: any org from list_orgs.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "name_contains": {
             "description": "Case-insensitive substring filter on the component name.",
@@ -4054,7 +4056,6 @@
           }
         },
         "required": [
-          "deployment_id",
           "metadata_type"
         ],
         "additionalProperties": false
@@ -4116,6 +4117,13 @@
               "additionalProperties": {}
             }
           },
+          "error": {
+            "description": "\"invalid_arguments\", \"not_found\", \"permission_denied\", \"org_unavailable\" (the org expired or must be re-authenticated, see reason and org) or \"unknown_metadata_type\" (see did_you_mean).",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
           "hint": {
             "type": "string"
           },
@@ -4155,7 +4163,7 @@
     {
       "name": "find_usages",
       "title": "Find Usages",
-      "description": "Find what uses given components before changing or deleting them: the direct users (one level) of up to 20 components, searched in the deployment's SOURCE org. Pass components as [{ type, name }] with exact names (browse_metadata lists them). The search runs in the background: the call loads the metadata types it reads from the org first (status \"retrieving\"), then starts the search (status \"running\"); pass wait_seconds (up to 50) and call again with the same arguments until status is \"done\" or \"failed\". It returns the latest search for the same components (reused, age_minutes) unless start_new:true, which starts a new one (status \"started\"; then call again without start_new). done: used_by [{ type, name, uses, found_by }] with used_by_total and used_by_by_type; not_found lists requested components the org does not have. failed: call again with start_new:true. Needs an org source; read-only for the org.",
+      "description": "Find what uses given components before changing or deleting them: the direct users (one level) of up to 20 components, searched in the deployment's SOURCE org. Pass components as [{ type, name }] with exact names (browse_metadata lists them). The search runs in the background: the call loads the metadata types it reads from the org first (status \"retrieving\"), then starts the search (status \"running\"); pass wait_seconds (up to 50) and call again with the same arguments until status is \"done\" or \"failed\". It returns the latest search for the same components (reused, age_minutes) unless start_new:true, which starts a new one (status \"started\"; then call again without start_new). done: used_by [{ type, name, uses, found_by }] with used_by_total and used_by_by_type; not_found lists requested components mtdt did not find in the org (those of installed managed packages are not read). failed: call again with start_new:true. Needs an org source; read-only for the org.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4263,7 +4271,7 @@
             }
           },
           "not_found": {
-            "description": "Requested components the source org does not have under that exact name: [{ type, name }].",
+            "description": "Requested components mtdt did not find in the source org under that exact name (components of installed managed packages are not read, so they land here too): [{ type, name }].",
             "type": "array",
             "items": {
               "type": "object",
@@ -4274,7 +4282,7 @@
             }
           },
           "error": {
-            "description": "\"not_found\", \"unsupported_source\" or \"unknown_metadata_type\" (see did_you_mean).",
+            "description": "\"not_found\", \"unsupported_source\", \"org_unavailable\" (the source org expired or must be re-authenticated, see reason and org) or \"unknown_metadata_type\" (see did_you_mean).",
             "type": "string"
           },
           "message": {
@@ -4310,6 +4318,170 @@
       },
       "annotations": {
         "title": "Find Usages",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "export_metadata",
+      "title": "Export Metadata",
+      "description": "Get the source of chosen components as an SFDX project zip, to read or develop against them locally without your own connection to the org. Pass org_id (any org from list_orgs) or deployment_id (exports that deployment's source), and components as [{ type, name }] with exact names from browse_metadata, up to 2000 per call. The parts of an object are types of their own: \"objects\" gives only the object's own settings, so ask for its fields, recordTypes, validationRules, listViews and so on by name too. mtdt reads the components from the org, then builds the zip: pass wait_seconds (up to 50) and call again with the same arguments (without start_new) until status is \"done\" or \"failed\". done: download_url with a ready curl command (the link works for about 10 minutes; call again the same way for a fresh one), exported counts per type, and skipped with the reason for every component that is not in the zip. The files hold the source metadata as is: overrides and partial selections saved in a deployment are not applied. It exports metadata only, never record data, and changes nothing in the org. An export of the same components built in the last 10 minutes is reused unless start_new:true, so pass start_new:true after the org changed. The file contents do not pass through this conversation; downloading needs a shell that can run curl.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "org_id": {
+            "description": "Org to export from (the id from list_orgs). Pass either org_id or deployment_id.",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
+          "deployment_id": {
+            "description": "Export from the SOURCE of this deployment instead: an org, a metadata backup or a git repo.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "components": {
+            "minItems": 1,
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Metadata type, e.g. \"classes\", \"objects\", \"fields\" or \"flows\" (\"ApexClass\" is fuzzy-resolved)."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Exact component name as browse_metadata lists it, e.g. \"Account.Region__c\" for a field."
+                }
+              },
+              "required": [
+                "type",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Components to export (up to 2000)."
+          },
+          "start_new": {
+            "description": "Read the components again instead of returning an export of the same components built in the last 10 minutes.",
+            "type": "boolean"
+          },
+          "wait_seconds": {
+            "description": "Wait up to this many seconds (0-50) for the operation to finish before answering. The answer comes as soon as waiting can no longer change it, so a finished, failed or blocked operation answers at once. On timeout the answer is the current status (wait.stopped \"timed_out\"): call again with wait_seconds. 0 answers at once. Default 15.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "components"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "\"running\" (reading the components or building the zip; call again with the same arguments), \"done\" or \"failed\".",
+            "type": "string"
+          },
+          "export_id": {
+            "type": "number"
+          },
+          "built_at": {
+            "description": "done: when the zip was built.",
+            "type": "string"
+          },
+          "exported": {
+            "description": "done: exported component count per metadata type.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "exported_total": {
+            "type": "number"
+          },
+          "skipped": {
+            "description": "done: requested components that are not in the zip, at most 200: [{ type, name, reason }]. reason: \"not_found\" (the org has no such component), \"not_in_source\" (the backup or repo does not have it), \"out_of_scope\" (the scope of the deployment excludes it; for an org source, ask again with org_id instead of deployment_id), \"type_not_available\", \"ambiguous_name\" (several folders have a component with this name: pass it as \"Folder/Name\"), \"managed_package\" (it belongs to an installed managed package, or is a part of an object of one: mtdt does not read those), \"being_refreshed\" (retry later), \"org_unavailable\" (the source org expired or must be re-authenticated, so what the deployment lacks cannot be read; after a re-authentication pass start_new:true), \"load_failed\" or \"unreadable\".",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          },
+          "skipped_total": {
+            "type": "number"
+          },
+          "size_bytes": {
+            "type": "number"
+          },
+          "file_count": {
+            "type": "number"
+          },
+          "download_url": {
+            "description": "done: short-lived link to the zip. Absent when nothing was exported or the zip is too large (see hint).",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "type": "number"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "curl": {
+            "description": "done: ready shell command that downloads the zip.",
+            "type": "string"
+          },
+          "error": {
+            "description": "\"invalid_arguments\", \"not_found\", \"permission_denied\", \"org_unavailable\" (the org of org_id expired or must be re-authenticated, see reason and org), \"unsupported_source\", \"source_not_ready\", \"invalid_component_name\" or \"unknown_metadata_type\" (see did_you_mean).",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "wait": {
+            "type": "object",
+            "properties": {
+              "waited_seconds": {
+                "type": "number"
+              },
+              "stopped": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "timed_out",
+                  "cancelled"
+                ]
+              }
+            },
+            "required": [
+              "waited_seconds",
+              "stopped"
+            ],
+            "additionalProperties": false,
+            "description": "Present when the call waited (wait_seconds above 0). stopped: \"settled\" — waiting can no longer change the answer; \"timed_out\" — still in progress after wait_seconds, call again with wait_seconds; \"cancelled\" — the client cancelled the call."
+          }
+        },
+        "additionalProperties": {}
+      },
+      "annotations": {
+        "title": "Export Metadata",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": false,

@@ -256,6 +256,11 @@ For the initial deployment, use `create_deployment` with the card IDs instead.
   the user only if the failure keeps repeating. The type is **not** empty.
 - Types are fuzzy-resolved ("ApexClass" → `classes`); an unknown type comes back as a structured
   reject with `did_you_mean` suggestions — fix and retry.
+- Components of installed managed packages are not listed: their absence does not mean the org
+  lacks them.
+- To look at an org without creating a deployment, pass `org_id` alone (any org from `list_orgs`);
+  a list older than 5 minutes is read from the org again. An org that expired or must be
+  re-authenticated answers `org_unavailable`.
 - If the user already told you exactly which components they changed (or you edited the files
   yourself), you can save them without browsing. `add_components` does not check that a name
   exists in the source and saves a misspelled name as given, so browse the type when you are not
@@ -483,10 +488,10 @@ deploy from the repo.
   run that saved composition; it cannot author those settings yet. Confirm intended target
   deletions with the user before launching a draft that contains them.
 - Every long operation has its own status: runs → `get_deployment_run`, retrievals →
-  `browse_metadata` / `get_deployment`, usage searches → `find_usages`, backups → `list_sources`,
-  comparisons → `compare_orgs`. There is no generic task poller. `get_deployment_run`,
-  `get_deployment`, `check_deployment`, `browse_metadata` and `find_usages` take `wait_seconds`
-  (up to 50) and wait inside the call.
+  `browse_metadata` / `get_deployment`, exports → `export_metadata`, usage searches → `find_usages`,
+  backups → `list_sources`, comparisons → `compare_orgs`. There is no generic task poller.
+  `get_deployment_run`, `get_deployment`, `check_deployment`, `browse_metadata`, `export_metadata`
+  and `find_usages` take `wait_seconds` (up to 50) and wait inside the call.
 
 ## Adjacent intents on the same connection
 
@@ -497,6 +502,19 @@ deploy from the repo.
   wait and call it again with the same arguments; when `done` it gives counts per metadata type
   (only in source / only in target / different / same), and `types: [...]` lists the component
   names of those types. A git repo cannot be compared.
+- **"Get me the source of these components"** — to read components or develop against them locally
+  without a direct connection to the org, `export_metadata` with `org_id` (or `deployment_id` for
+  that deployment's source: an org, a metadata backup or a git repo) and `components` as
+  `[{ type, name }]`, exact names from `browse_metadata`, up to 2000 per call. The parts of an
+  object are types of their own: `objects` gives only the object's settings, so ask for its
+  `fields`, `recordTypes`, `validationRules`, `listViews` and so on by name too. While `status` is
+  `"running"`, call it again with the same arguments and `wait_seconds` (up to 50), without
+  `start_new`. `done` gives a `curl` command for an SFDX project zip: run it in the shell. The link
+  works for about 10 minutes; the same call returns a fresh one. Read `skipped` before saying the
+  zip is complete: it names every component left out, with the reason. An export built in the last
+  10 minutes is reused; pass `start_new: true` after the org changed. The files hold the source as
+  is, without the overrides and partial selections saved in a deployment. To deploy the edited
+  files, follow [Deploying a local zip](#deploying-a-local-zip).
 - **"What uses these components?"** — before changing or deleting components, `find_usages` with
   the `deployment_id` and up to 20 `components` as `{ type, name }` (exact names, as
   `browse_metadata` lists them) finds their direct users, one level, in the deployment's source
@@ -506,7 +524,8 @@ deploy from the repo.
   call reuses an earlier search for the same components (`reused`, `age_minutes`); `start_new: true`
   starts a new one (`"started"`), then call again without `start_new`. `done` gives `used_by`
   (`{ type, name, uses, found_by }`), `used_by_total` and `used_by_by_type`; `not_found` lists
-  requested names the org does not have. `failed`: call again with `start_new: true`.
+  requested names mtdt did not find in the org (components of installed managed packages are not
+  read, so they land here too). `failed`: call again with `start_new: true`.
 - **"Back up the org's metadata"** — `run_metadata_backup(org_id)` returns the new `backup_id`;
   follow it with `list_sources(kind: "backups", org_id, include_unusable: true)` every minute or
   two until it shows `usable_as_source: true`. A finished backup also becomes a valid deploy
