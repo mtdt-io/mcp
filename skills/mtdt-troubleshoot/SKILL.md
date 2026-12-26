@@ -167,7 +167,11 @@ concurrent edits are not detected or rejected.
   returned are complete — only some bodies may not have been read yet. mtdt re-queues the retrieval
   automatically (up to 3 times): call it again with the same args to get the list, and report the
   error to the user only if the failure keeps repeating.
-- Re-browsing an already-retrieved type serves the cached rows; metadata is cached per deployment.
+- Re-browsing an already-retrieved type with a `deployment_id` serves the cached rows; metadata is
+  cached per deployment. With `org_id` alone, a list older than 5 minutes is read from the org again.
+- `browse_metadata` with `org_id`, `export_metadata` and `find_usages` answering
+  `{ error: "org_unavailable", reason }` cannot be fixed by a retry. `reauth_required`: ask the user to
+  reconnect the org in mtdt. `expired`: the scratch org is past its expiration date, use another org.
 
 ## Auth / access
 
