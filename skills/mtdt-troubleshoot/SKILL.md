@@ -133,6 +133,11 @@ concurrent edits are not detected or rejected.
   archive, so there was never anything to unpack. Newer MCP versions reject such a backup up front
   at `create_deployment` as `{ error: "backup_not_usable", reason: "no_archive" }` and create no
   deployment at all; pick a usable backup from `list_sources` (`kind: "backups"`) or run a fresh one.
+- Source `readiness: "expired"`, `status: "expired"` from `browse_metadata`, or
+  `{ error: "source_expired" }` from another tool: the metadata loaded from the backup, archive or
+  repository was cleared 7 days after the load. The source is not empty and polling does not help.
+  Ask the user to press **Unpack again** (**Load again** for a repository) on the deployment in the
+  mtdt web app, then wait for `ready`; or create a new deployment.
 
 ## Uploading or deploying a zip archive
 
@@ -163,10 +168,9 @@ concurrent edits are not detected or rejected.
   Transient Salesforce errors (HTTP 404/timeouts) self-heal on a retry before escalating.
 - `browse_metadata` returning `{ status: "retrieval_failed", failed_tasks }` is a retrieval that
   failed on the Salesforce side for part of the type, not an empty type: read
-  `failed_tasks[].error` (read timeouts on big Profiles are the classic). The component **names**
-  returned are complete — only some bodies may not have been read yet. mtdt re-queues the retrieval
-  automatically (up to 3 times): call it again with the same args to get the list, and report the
-  error to the user only if the failure keeps repeating.
+  `failed_tasks[].error` (read timeouts on big Profiles are the classic). The returned list may be
+  incomplete. mtdt re-queues the retrieval automatically (up to 3 times): call it again with the
+  same args to get the list, and report the error to the user only if the failure keeps repeating.
 - Re-browsing an already-retrieved type with a `deployment_id` serves the cached rows; metadata is
   cached per deployment. With `org_id` alone, a list older than 5 minutes is read from the org again.
 - `browse_metadata` with `org_id`, `export_metadata` and `find_usages` answering

@@ -227,6 +227,11 @@ For the initial deployment, use `create_deployment` with the card IDs instead.
   partial or unfinished backup has no archive to unpack; an org may need re-auth). A failed side
   does not recover by polling — tell the user the error and create a new deployment from a usable
   source.
+- **Source `readiness: "expired"`**: the metadata loaded from a backup, archive or repository is
+  cleared 7 days after the load. The source is not empty, but nothing can be browsed, exported,
+  checked, validated or deployed until the user presses **Unpack again** (**Load again** for a
+  repository) on the deployment in the mtdt web app. Polling does not change it. Or create a new
+  deployment.
 
 ## 3. Browse, then save the components
 
@@ -250,10 +255,11 @@ For the initial deployment, use `create_deployment` with the card IDs instead.
   valid ready).
 - `{ status: "retrieval_failed", failed_tasks: [{ id, status, error }] }` means the retrieval
   failed on the Salesforce side for **part** of that type (large Profiles timing out is the
-  classic). The component **names** in `components` are complete — only the bodies of some of them
-  may not have been read yet. mtdt re-queues the retrieval automatically (up to 3 times): call
-  `browse_metadata` again with the same args to get the list, and report `failed_tasks[].error` to
-  the user only if the failure keeps repeating. The type is **not** empty.
+  classic). The list in `components` may be incomplete. mtdt re-queues the retrieval automatically
+  (up to 3 times): call `browse_metadata` again with the same args to get the list, and report
+  `failed_tasks[].error` to the user only if the failure keeps repeating. The type is **not** empty.
+- `{ status: "expired" }` means the metadata loaded from the backup, archive or repository was
+  cleared after 7 days, not that the source is empty: follow the hint (see section 2).
 - Types are fuzzy-resolved ("ApexClass" → `classes`); an unknown type comes back as a structured
   reject with `did_you_mean` suggestions — fix and retry.
 - Components of installed managed packages are not listed: their absence does not mean the org
@@ -409,6 +415,8 @@ execution settings as the actual launch. For example, a validation with specific
   (`reason`): nothing was created. Re-authentication happens in the mtdt web app; an expired org
   cannot come back, so use a deployment with another org.
   `deployment_not_ready` means archive selection is still populating: wait until `get_deployment` reports `ready`.
+  `source_expired` means the metadata loaded from the backup, archive or repository was cleared after
+  7 days: waiting does not help, the user loads it again in the mtdt web app (see section 2).
   Other rejects and recovery steps are covered by the `mtdt-troubleshoot` skill.
 - The launch returns `{ run_id, task_id, state, outcome }` right away. Follow it with
   `get_deployment_run(deployment_id)` **while `state` is `queued`, `running` or `finishing`**: pass
@@ -501,7 +509,9 @@ deploy from the repo.
   is) unless `start_new: true`. While `state` is `running` (a full comparison takes 7–11 minutes),
   wait and call it again with the same arguments; when `done` it gives counts per metadata type
   (only in source / only in target / different / same), and `types: [...]` lists the component
-  names of those types. A git repo cannot be compared.
+  names of those types. `expired` means the results are gone (they are kept for 7 days), not that
+  there are no differences: call it with `start_new: true` to compare again. A git repo cannot be
+  compared.
 - **"Get me the source of these components"** — to read components or develop against them locally
   without a direct connection to the org, `export_metadata` with `org_id` (or `deployment_id` for
   that deployment's source: an org, a metadata backup or a git repo) and `components` as
