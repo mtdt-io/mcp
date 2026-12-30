@@ -179,9 +179,14 @@ concurrent edits are not detected or rejected.
 
 ## Auth / access
 
-- **"MFA required" at connect time**: sign in again and complete the second factor in the
-  browser. If sign-in never asks for it, ask the mtdt administrator to enable the MFA step for
-  the account. Do not work around the team's MFA policy by switching to an unprotected account.
+- **"MFA required" at connect time, or `mfa_required` from a tool**: the sign-in did not include the
+  one-time code. A retry gives the same answer. Ask the user to disconnect mtdt in their AI client,
+  connect it again and enter the code in the browser. If sign-in never asks for it, the mtdt
+  administrator has to enable the MFA step for the account. Do not work around the team's MFA
+  policy by switching to an unprotected account.
+- **`skipped_teams` in a list**: these teams require MFA and are missing from the list; the user's
+  other teams work as usual. Tell the user which team was skipped, do not report its orgs or
+  deployments as nonexistent.
 - **Permission errors on deploy actions**: the user's mtdt role may lack direct-deploy on that
   target — mtdt then forces an approval request; that is policy, not a bug.
 - **`reauth_required: true` on an org** (in `list_orgs`): the Salesforce connection needs
