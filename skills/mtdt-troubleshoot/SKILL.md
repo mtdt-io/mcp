@@ -194,6 +194,9 @@ concurrent edits are not detected or rejected.
 - **`expired: true` on an org** (in `list_orgs`), or `org_unavailable` with `reason: "expired"`
   from a validate or deploy: the scratch org is past its expiration date and cannot be used
   again. Validate and deploy refuse before creating a run; use a deployment with another org.
+- **`org_unavailable` with `reason: "not_visible"`** from a validate or deploy: the target org is
+  not visible to your team (it may have been removed or moved to another team). Validate and deploy
+  refuse before creating a run; use a deployment with a visible target org.
 - **`org_read_only`** from a validate or deploy: the user or a team admin set AI agents to Read only
   for the target org. Do not retry; the user validates and deploys it in mtdt, or changes the
   level in Profile → MCP (a team admin: Team Settings → MCP).

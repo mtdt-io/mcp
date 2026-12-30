@@ -359,13 +359,13 @@ an empty one answers `empty_selection`, and a source still loading answers `depl
   `missing` or `add_with`. `required` counts both; `depth: "fast"`
   leaves the marks out because they query the target org.
 - `target_conflicts` — components changed, deleted or created on the target since mtdt read them.
-  A deploy would overwrite them: treat a conflict as a stop-and-ask. `not_verifiable` says what
-  could not be compared and why.
+  A deploy would overwrite them: treat a conflict as a stop-and-ask.
 - `tests` — the Apex tests that cover the selection. `save_with` is the `update_deployment` call
   that saves them as the test level, or pass them to a single validation as `test_option: "specific"`.
 
 Everything is **advisory** — nothing blocks a deploy — but report warnings, missing dependencies
-(required ones first) and conflicts to the user BEFORE validating. `summary` counts each part. `depth: "fast"` skips
+(required ones first) and conflicts to the user BEFORE validating. `summary` counts completed parts
+(counters are omitted for failed, timed-out or skipped parts so they never read as `0`). `depth: "fast"` skips
 the parts that query the target org; `checks: [...]` runs a subset. Dependencies identical on the
 target are left out; `dependencies.pending_total` counts the ones still being compared with the
 target, which are not in `missing` or `add_with` yet. Parts that are not finished (the time budget
@@ -406,14 +406,16 @@ execution settings as the actual launch. For example, a validation with specific
   `items`, `all_items`, `selected_items` or a replacement `config` at launch.
 - Saved execution settings are used unless explicitly overridden for this run. If no saved test
   level exists, validation defaults to `local`. To make quick-deploy possible, use a level that
-  **runs tests** (`"local"`, or `"specific"` + `tests_to_run`). Pass `backup: true` for risky
+  **runs tests** (`"local"`, or `"specific"` + `tests_to_run`, which accepts an array of class names
+  or a comma-separated string). Pass `backup: true` for risky
   deploys (pre-deploy snapshot → rollback). These options do not rewrite the saved config.
 - `empty_selection` means nothing is saved yet: browse, add components, inspect, then retry.
   `run_in_progress` means a run of this deployment is still queued, running, finishing or
   waiting: follow `run` with `get_deployment_run` instead of starting another one.
-  `org_unavailable` means the target or source org (`side`) expired or must be re-authenticated
-  (`reason`): nothing was created. Re-authentication happens in the mtdt web app; an expired org
-  cannot come back, so use a deployment with another org.
+  `org_unavailable` means the target or source org (`side`) expired or must be re-authenticated, or
+  the target org is not visible to your team (`reason`: `"expired"`, `"reauth_required"` or
+  `"not_visible"`): nothing was created. Re-authentication happens in the mtdt web app; an expired
+  or non-visible org cannot be used, so use a deployment with another org.
   `deployment_not_ready` means archive selection is still populating: wait until `get_deployment` reports `ready`.
   `source_expired` means the metadata loaded from the backup, archive or repository was cleared after
   7 days: waiting does not help, the user loads it again in the mtdt web app (see section 2).
