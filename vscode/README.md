@@ -29,8 +29,9 @@ The extension contains no tools of its own. It registers one remote server,
    Chat start it when your agent first needs it.
    **Cursor:** the server appears under **Cursor Settings → MCP**.
 3. On first connection your editor opens the browser. Sign in to mtdt.io and approve the scopes on
-   the consent screen. If your account or team requires multi-factor authentication, complete the
-   second factor during sign-in.
+   the consent screen. If your account or team requires multi-factor authentication, enter the
+   one-time code during sign-in. Without it a team that requires MFA stays closed, while your other
+   teams work. To add the code later, disconnect mtdt and connect it again.
 
 Sign-in uses OAuth 2.0 with PKCE and Dynamic Client Registration. There are no API keys or tokens
 to copy.

@@ -1,15 +1,15 @@
 {
   "evidence": {
     "kind": "local-source",
-    "observedAt": "2026-12-29T20:16:00Z",
-    "source": "recorded tools/list of the mtdt MCP server, release 2026-12-28 (31 tools)",
+    "observedAt": "2026-12-31T18:22:00Z",
+    "source": "recorded tools/list of the mtdt MCP server, release 2026-12-31 (31 tools)",
     "live": false
   },
   "tools": [
     {
       "name": "autocollect_deployment",
       "title": "Auto Collect Deployment Changes",
-      "description": "Auto Collect metadata changes for an existing deployment with a Salesforce source org. action:\"start\" requires since (ISO with timezone, within 31 days), optional types and notify. It starts an asynchronous collection, changes no deployment selection and never deploys. action:\"read\" resumes scan_id or the latest scan without starting work; returns progress and paginated component names, modification dates and authors (include_items:false for progress only). Keep the same filters and follow next_cursor, including empty pages; while nonterminal poll every 15 seconds. action:\"cancel\" requires scan_id and stops only that collection. Results have a 24-hour retention window; partial or expired results do not prove absence of changes. modified_by filters any known author in the window, not only the latest author. To include chosen results, pass their type and name unchanged to update_deployment(add_components). Collection is not an edit history and does not discover deletions. A repeated start reuses one matching active scan but is not exactly-once: after a lost response read latest before retrying start.",
+      "description": "Auto Collect metadata changes for an existing deployment with a Salesforce source org. action:\"start\" requires since (ISO with timezone, within 31 days), optional types and notify. It starts an asynchronous collection, changes no deployment selection and never deploys. action:\"read\" resumes scan_id or the latest scan without starting work; returns progress and paginated component names, modification dates and authors (include_items:false for progress only). Keep the same filters and follow next_cursor, including empty pages; while nonterminal poll every 15 seconds. action:\"cancel\" requires scan_id and stops only a scan the user explicitly chose to cancel (never cancel another active scan on your own). Results have a 24-hour retention window; partial or expired results do not prove absence of changes. modified_by filters any known author in the window, not only the latest author. To include chosen results, pass their type and name unchanged to update_deployment(add_components). Collection is not an edit history and does not discover deletions. A repeated start reuses one matching active scan but is not exactly-once: after a lost response read latest before retrying start.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -465,7 +465,7 @@
     {
       "name": "get_work_item",
       "title": "Get Work Item",
-      "description": "Read one Work Item by work_item_id or tracker key (e.g. \"KAN-6\"): text, tracker reference, active group/master context, computed delivery (reached/current/next environments, validation, rollback markers, board cells, presences, drafts/runs, Done, bring_in: environments the card was delivered past but is not in and not dismissed for; dismissing is done only in the mtdt UI), its linked deployment summaries and its own group stacks. project_id is needed only when a key matches cards in several projects (ambiguous_work_item lists the candidates). Archived items are readable; deleted or inaccessible ones are not found. Validation is not delivery; rollback keeps the UI historical presence marker. current_environment may be the start working environment even when reached_environment is null, and is null for an undelivered card when the project has several start environments. group_delivery separately describes the master history, when applicable. Environments are listed in full once at the top; delivery refers to them by id and name. Does not mutate data.",
+      "description": "Read one Work Item by work_item_id or tracker key (e.g. \"KAN-6\"): text, tracker reference, active group/master context, computed delivery (reached/current/next environments, validation, rollback markers, board cells, presences, drafts/runs, Done, bring_in: environments the card was delivered past but is not in and not dismissed for; dismissing is done only in the mtdt UI), its linked deployment summaries and its own group stacks. project_id is needed only when a key matches cards in several projects (ambiguous_work_item lists the candidates). Archived items are readable; deleted or inaccessible ones are not found. Validation is not delivery; a successful rollback takes that deployment's delivery back, a failed one does not. current_environment may be the start working environment even when reached_environment is null, and is null for an undelivered card when the project has several start environments. group_delivery separately describes the master history, when applicable. Environments are listed in full once at the top; delivery refers to them by id and name. Does not mutate data.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -507,7 +507,7 @@
     {
       "name": "list_orgs",
       "title": "List Salesforce Orgs",
-      "description": "List the Salesforce orgs connected to the user's teams, or find one by name, URL or org type. Each row: id, label, instance_url, derived org_type (scratch / sandbox / developer / production), is_important (protected org), team_id, namespace (only when set) reauth_required:true (only when the connection must be re-authenticated) and expired:true (only when the scratch org expiration date has passed: it cannot be deployed to, validated against or read) and mcp_access:\"read\" (only when the user lets AI agents read the org but not validate or deploy into it: validate_deployment and execute_* refuse it as a target with org_read_only). Orgs the user hid from AI agents are not listed. Pass query to find orgs by name, part of the URL or org type (e.g. \"UAT\", \"acme\", \"production\", \"sandbox\"): matches come ranked by score — confirm the right one with the user before using it as a deploy target, never assume the top hit, especially when a production or is_important org is among them. Use the id as from_org_id / to_org_id.",
+      "description": "List the Salesforce orgs connected to the user's teams, or find one by name, URL or org type. Each row: id, label, instance_url, derived org_type (scratch / sandbox / developer / production), is_important (protected org), team_id, namespace (only when set), reauth_required:true (only when the connection must be re-authenticated), expired:true (only when the scratch org expiration date has passed: it cannot be deployed to, validated against or read) and mcp_access:\"read\" (only when the user lets AI agents read the org but not validate or deploy into it: validate_deployment and execute_* refuse it as a target with org_read_only). Orgs the user hid from AI agents are not listed. Pass query to find orgs by name, part of the URL or org type (e.g. \"UAT\", \"acme\", \"production\", \"sandbox\"): matches come ranked by score — confirm the right one with the user before using it as a deploy target, never assume the top hit, especially when a production or is_important org is among them. Use the id as from_org_id / to_org_id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -636,7 +636,7 @@
           "deployments",
           "count"
         ],
-        "additionalProperties": false
+        "additionalProperties": {}
       },
       "annotations": {
         "title": "List Deployments",
@@ -1750,7 +1750,7 @@
             "type": "string"
           },
           "error": {
-            "description": "A business refusal, or work_item_link_failed after creation. backup_not_usable and Work Item preflight refusals create no deployment.",
+            "description": "A business refusal (\"backup_not_usable\", \"work_item_archived\", \"work_item_not_found\" or other Work Item preflight refusals — none create a deployment), or \"work_item_link_failed\" after creation.",
             "type": "string"
           },
           "linked_work_item_ids": {
@@ -2536,7 +2536,7 @@
             "additionalProperties": false
           },
           "error": {
-            "description": "\"nothing_to_change\", \"conflicting_changes\", \"invalid_test_level\", \"permission_denied\", \"work_item_not_found\", \"work_item_archived\", \"deployment_not_ready\" (components only), \"source_expired\" (components only, see message), \"unresolved_types\", \"invalid_component_name\" (see invalid), \"out_of_scope\" (see excluded), \"scope_unavailable\", \"identity_collision\" (see conflicts), \"component_marked_for_deletion\", \"component_has_overrides\", \"not_found\". Nothing was written.",
+            "description": "\"nothing_to_change\", \"conflicting_changes\", \"invalid_test_level\", \"permission_denied\", \"description_from_ticket\", \"work_item_not_found\", \"work_item_archived\", \"deployment_not_ready\" (components only), \"source_expired\" (components only — the metadata loaded from the backup, archive or repository was cleared after 7 days, see message), \"deployment_population_failed\" (components only), \"invalid_deployment_config\", \"unresolved_types\", \"invalid_component_name\" (see invalid), \"out_of_scope\" (see excluded), \"scope_unavailable\", \"identity_collision\" (see conflicts), \"component_marked_for_deletion\", \"component_has_overrides\", \"not_found\". Nothing was written.",
             "type": "string"
           },
           "message": {
@@ -3121,7 +3121,7 @@
     {
       "name": "check_deployment",
       "title": "Check Deployment",
-      "description": "Check the saved deployment before validating: pre-deploy warnings, missing dependencies, target changes it would overwrite, and the Apex tests to run. Read-only; nothing blocks. A clean result does not prove that the package deploys: Salesforce compiles and tests it only in validate_deployment, which deploys nothing either. It always checks the SAVED composition (selected components, saved deletions and their timing): save it with update_deployment first; an empty one answers empty_selection, and a source that is still loading answers deployment_not_ready (follow get_deployment). Parts: preflight — the checks the web Deploy dialog runs (folder_sharing, destructive_impact, permissions_and_profiles, record_backups, cron_triggers, business_hours, non_source_deployable, static_analysis, secrets, changed_since_donor, user_references), each verdict with severity and often a suggested_action; dependencies — source components the selection needs that are not saved, with add_with = the update_deployment call that adds them (org sources only); required:true marks one the target org lacks while a selected component references it (Highly recommended in the web Deploy dialog: the deploy most likely fails without it), and not_addable lists such components mtdt cannot add from the source, with the reason; target_conflicts — target components changed, deleted or created since mtdt read them (a deploy would overwrite them: stop and ask the user); tests — the Apex tests to run, with save_with = the update_deployment call that saves them as the test level (or pass them to one validate_deployment). summary counts them. Report warnings, required and other missing dependencies, and conflicts to the user BEFORE validating. depth \"fast\" skips the target-org parts and leaves out the required marks; \"full\" (default) also queries the target org. Dependencies identical on the target are left out; ones still being compared with the target are counted in dependencies.pending_total. Parts share a time budget: unfinished ones come back in pending and keep running — call again with checks set to them (or pass wait_seconds) to collect the result. Lists longer than 20 are cut (total says how many). For a deployment created from an archive pass all_items:true to check every component of the archive.",
+      "description": "Check the saved deployment before validating: pre-deploy warnings, missing dependencies, target changes it would overwrite, and the Apex tests to run. Read-only; nothing blocks. A clean result does not prove that the package deploys: Salesforce compiles and tests it only in validate_deployment, which deploys nothing either. It always checks the SAVED composition (selected components, saved deletions and their timing): save it with update_deployment first; an empty one answers empty_selection, and a source that is still loading answers deployment_not_ready (follow get_deployment). Parts: preflight — the checks the web Deploy dialog runs (folder_sharing, destructive_impact, permissions_and_profiles, record_backups, cron_triggers, business_hours, non_source_deployable, static_analysis, secrets, changed_since_donor, user_references), each verdict with severity and often a suggested_action; dependencies — source components the selection needs that are not saved, with add_with = the update_deployment call that adds them (org sources only); required:true marks one the target org lacks while a selected component references it (Highly recommended in the web Deploy dialog: the deploy most likely fails without it), and not_addable lists such components mtdt cannot add from the source, with the reason; target_conflicts — target components changed, deleted or created since mtdt read them (a deploy would overwrite them: stop and ask the user); tests — the Apex tests to run, with save_with = the update_deployment call that saves them as the test level (or pass them to one validate_deployment). summary counts them. Report warnings, required and other missing dependencies, and conflicts to the user BEFORE validating. depth \"fast\" skips the parts that query the target org and leaves out the required marks (dependencies still compares the components it finds with the target in the background); \"full\" (default) also runs the parts that query the target org. Dependencies identical on the target are left out; ones still being compared with the target are counted in dependencies.pending_total. Parts share a time budget: unfinished ones come back in pending and keep running — call again with checks set to them (or pass wait_seconds) to collect the result. Lists longer than 20 are cut (total says how many). For a deployment created from an archive pass all_items:true to check every component of the archive.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3305,7 +3305,7 @@
             "type": "string"
           },
           "error": {
-            "description": "\"empty_selection\", \"deployment_not_ready\", \"source_expired\" (the metadata loaded from the backup, archive or repository was cleared, see message), \"deployment_population_failed\", \"not_found\", \"unknown_checks\", \"checks_incompatible_with_depth\", or with all_items \"all_items_not_supported\" / \"archive_not_ready\" / \"archive_unpack_failed\" / \"archive_empty\".",
+            "description": "\"empty_selection\", \"deployment_not_ready\", \"source_expired\" (the metadata loaded from the backup, archive or repository was cleared after 7 days, see message), \"deployment_population_failed\", \"invalid_deployment_config\", \"not_found\", \"unknown_checks\", \"checks_incompatible_with_depth\", or with all_items \"all_items_not_supported\" / \"archive_not_ready\" / \"archive_unpack_failed\" / \"archive_empty\".",
             "type": "string"
           },
           "message": {
@@ -3408,6 +3408,7 @@
             "type": "string"
           },
           "error": {
+            "description": "\"not_found\" or \"permission_denied\" (metadata_backups.run).",
             "type": "string"
           },
           "message": {
@@ -4034,7 +4035,7 @@
     {
       "name": "browse_metadata",
       "title": "Browse Metadata",
-      "description": "List the components of an org or of a deployment, one metadata type at a time, reading them from the source when needed; this is the only way to see them. Pass org_id alone to list what an org has without a deployment (a list older than 5 minutes is read from the org again), or deployment_id to list what that deployment can deploy. Use page_size 200 to read a long list in fewer calls. With deployment_id it browses the components of ONE metadata type on the deployment's SOURCE side (org, git repo, or metadata backup — resolved automatically from the deployment; add org_id only to browse a specific org side, e.g. the target). Optional server-side filters: name_contains / modified_since / modified_by. Returns one row per COMPONENT { name, type, last_modified, last_modified_by, change_authors? }, most-recently-modified first, paginated (page / page_size; default 25, maximum 200). total is the full matching component count; follow next_page with the same filters to read more. Retrieval status describes source completeness, not whether this page contains every name. For org sources, uncached metadata is retrieved on first call, which waits for it up to wait_seconds (default 15): as soon as every component name is listed it returns { status:\"names_ready\", components, task_ids } while Salesforce still reads the contents — the name listing is complete across pages, so pick from this page or follow next_page and save components right away. Before that it returns { status:\"retrieving\", partial:true, components (the partial set so far), task_ids } — call browse_metadata again with the same args and wait_seconds (idempotent, dedupe-safe) until status is \"names_ready\" or \"ready\" (0 components is a valid ready). Components of installed managed packages are not listed: their absence does not mean the org lacks them. Treat the list as complete only at \"names_ready\" or \"ready\". If the retrieval fails on the Salesforce side for part of the type you get { status:\"retrieval_failed\", failed_tasks:[{id,status,error}], components }: the list may be incomplete. mtdt retries the retrieval automatically (up to 3 times) — call browse_metadata again to get the list; if the failure keeps repeating, report the error to the user. A repo or backup source is prepared after the deployment is created: wait for get_deployment ready:true first. Until then browse_metadata answers status:\"retrieving\" (or \"retrieval_failed\" with the reason when the source could not be prepared). status:\"expired\" means the metadata loaded from the backup, archive or repository was cleared after 7 days, not that the source is empty: follow the hint. Unknown types return a structured reject with did_you_mean suggestions.",
+      "description": "List the components of an org or of a deployment, one metadata type at a time, reading them from the source when needed; this is the only way to see them. Pass org_id alone to list what an org has without a deployment (a list older than 5 minutes is read from the org again), or deployment_id to list what that deployment can deploy. Use page_size 200 to read a long list in fewer calls. With deployment_id it browses the components of ONE metadata type on the deployment's SOURCE side (org, git repo, or metadata backup — resolved automatically from the deployment; add org_id only to browse a specific org side, e.g. the target). Optional server-side filters: name_contains / modified_since / modified_by. Returns one row per COMPONENT { name, type, last_modified, last_modified_by, change_authors? }, most-recently-modified first, paginated (page / page_size; default 25, maximum 200). total is the full matching component count; follow next_page with the same filters to read more. Retrieval status describes source completeness, not whether this page contains every name. For org sources, uncached metadata is retrieved on first call, which waits for it up to wait_seconds (default 15): as soon as every component name is listed it returns { status:\"names_ready\", components, task_ids } while Salesforce still reads the contents — the name listing is complete across pages, so pick from this page or follow next_page and save components right away. Before that it returns { status:\"retrieving\", partial:true, components (the partial set so far), task_ids } — call browse_metadata again with the same args and wait_seconds (idempotent, dedupe-safe) until status is \"names_ready\" or \"ready\" (0 components is a valid ready). Components of installed managed packages are not listed: their absence does not mean the org lacks them. Treat the list as complete only at \"names_ready\" or \"ready\". If the retrieval fails on the Salesforce side for part of the type you get { status:\"retrieval_failed\", failed_tasks:[{id,status,error}], components }: the list may be incomplete. mtdt retries the retrieval automatically (up to 3 times) — call browse_metadata again to get the list; if the failure keeps repeating, report the error to the user. A repo or backup source is prepared after the deployment is created: wait for get_deployment ready:true first. Until then browse_metadata answers status:\"retrieving\" (or \"retrieval_failed\" with the reason when the source could not be prepared). status:\"expired\" means the metadata loaded from the backup or repository was cleared after 7 days, not that the source is empty: follow the hint. Unknown types return a structured reject with did_you_mean suggestions.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4096,7 +4097,7 @@
         "type": "object",
         "properties": {
           "status": {
-            "description": "\"ready\" (the retrieval finished — the component listing is complete across pages; also returned with 0 components when the type simply has no metadata in this org, see hint), \"names_ready\" (every component name is listed across pages, contents are still being read — pick and save components now), \"retrieving\" (still running — components is a PARTIAL set so far, call again), \"retrieval_failed\" (a JIT task failed/cancelled for part of the type; see failed_tasks — mtdt retries automatically, call again) or \"expired\" (the unpacked metadata of the backup source was cleared, nothing is listed; see hint).",
+            "description": "\"ready\" (the retrieval finished — the component listing is complete across pages; also returned with 0 components when the type simply has no metadata in this org, see hint), \"names_ready\" (every component name is listed across pages, contents are still being read — pick and save components now), \"retrieving\" (still running — components is a PARTIAL set so far, call again), \"retrieval_failed\" (a JIT task failed/cancelled for part of the type; see failed_tasks — mtdt retries automatically, call again) or \"expired\" (the metadata loaded from the backup or repository was cleared after 7 days, nothing is listed; see hint).",
             "type": "string"
           },
           "components": {
@@ -4128,7 +4129,7 @@
             ]
           },
           "partial": {
-            "description": "True when components is an incomplete snapshot (status=\"retrieving\") — call again until status=\"ready\" before treating the list as the full set.",
+            "description": "True when components is an incomplete snapshot (status=\"retrieving\") — call again until status=\"names_ready\" or \"ready\" before treating the list as the full set.",
             "type": "boolean"
           },
           "task_ids": {
@@ -4478,7 +4479,7 @@
             "type": "string"
           },
           "error": {
-            "description": "\"invalid_arguments\", \"not_found\", \"permission_denied\", \"org_unavailable\" (the org of org_id expired or must be re-authenticated, see reason and org), \"unsupported_source\", \"source_not_ready\", \"source_expired\" (the metadata loaded from the backup, archive or repository was cleared, see message), \"invalid_component_name\" or \"unknown_metadata_type\" (see did_you_mean).",
+            "description": "\"invalid_arguments\", \"not_found\", \"permission_denied\", \"org_unavailable\" (the org of org_id expired or must be re-authenticated, see reason and org), \"unsupported_source\", \"source_not_ready\", \"source_expired\" (the metadata loaded from the backup, archive or repository was cleared after 7 days, see message), \"invalid_component_name\" or \"unknown_metadata_type\" (see did_you_mean).",
             "type": "string"
           },
           "message": {
@@ -4523,7 +4524,7 @@
     {
       "name": "validate_deployment",
       "title": "Validate Deployment (Check-Only)",
-      "description": "Validate the deployment on its target org without deploying it (Salesforce check-only with tests), using its FULL saved config. Pass deployment_id and optional test/backup/comment settings only. Call it with dry_run:true first: that returns the plan (components, deletions, test level, backups, post-deploy Apex, git push, scheduled jobs, activations) without creating anything; show the consequential actions to the user. Save components first with update_deployment; get_deployment shows the saved composition. Existing overrides, partial selections and deletions are preserved. Wait until get_deployment shows the source ready first (a repo, backup or archive source can take minutes): until then it rejects with deployment_not_ready, or deployment_population_failed when the source failed. A deployment without components rejects with empty_selection. A target whose metadata is not loaded does not block a run. Archive components are selected automatically after population. A run of this deployment that is still queued, running, finishing or waiting refuses with run_in_progress. A target or source org that expired or must be re-authenticated refuses with org_unavailable. Returns { run_id, task_id, state, outcome } immediately, or an actionable reject without creating a task. Then call get_deployment_run every 15-30 s until state is succeeded, failed or cancelled. To quick-deploy later, validate with a test level that runs tests (\"local\" or \"specific\"). Salesforce needs at least 75% coverage on deployed Apex: include its test classes and run them with \"specific\"; \"local\" also needs a 75% average across the whole target org.",
+      "description": "Validate the deployment on its target org without deploying it (Salesforce check-only with tests), using its FULL saved config. Pass deployment_id and optional test/backup/comment settings only. Call it with dry_run:true first: that returns the plan (components, deletions, test level, backups, post-deploy Apex, git push, scheduled jobs, activations) without creating anything; show the consequential actions to the user. Save components first with update_deployment; get_deployment shows the saved composition. Existing overrides, partial selections and deletions are preserved. Wait until get_deployment shows the source ready first (a repo, backup or archive source can take minutes): until then it rejects with deployment_not_ready, deployment_population_failed when the source failed, or source_expired when the loaded backup, archive or repository was cleared after 7 days. A deployment without components rejects with empty_selection. A target whose metadata is not loaded does not block a run. Archive components are selected automatically after population. A run of this deployment that is still queued, running, finishing or waiting refuses with run_in_progress. A target or source org that expired or must be re-authenticated — or a target org not visible to your team — refuses with org_unavailable; a Read only target org refuses with org_read_only. Returns { run_id, task_id, state, outcome } immediately, or an actionable reject without creating a task. Then follow get_deployment_run with wait_seconds (up to 50), or every 15-30 s without it, until state is succeeded, failed or cancelled. To quick-deploy later, validate with a test level that runs tests (\"local\" or \"specific\"). Salesforce needs at least 75% coverage on deployed Apex: include its test classes and run them with \"specific\"; \"local\" also needs a 75% average across the whole target org.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4544,8 +4545,20 @@
             ]
           },
           "tests_to_run": {
-            "description": "Comma-separated Apex test class names. Only used when test_option=\"specific\".",
-            "type": "string"
+            "description": "Apex test class names as an array (e.g. [\"AccountTest\", \"OrderTest\"]), or a comma-separated string. Only used when test_option is \"specific\" (including when \"specific\" is already saved on the deployment).",
+            "anyOf": [
+              {
+                "maxItems": 10000,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "backup": {
             "description": "Enable the pre-deploy \"Metadata Backup\" so a later real deploy of this run can be rolled back.",
@@ -4609,7 +4622,7 @@
             "type": "number"
           },
           "would_refuse": {
-            "description": "dry_run: the refusal a real call would return now (run_in_progress, permission_denied, org_unavailable, scheduling_not_supported, unknown_objects_to_backup).",
+            "description": "dry_run: the refusal a real call would return now (see this tool's error codes).",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -4669,35 +4682,11 @@
             "additionalProperties": false
           },
           "error": {
-            "description": "\"run_in_progress\", \"org_unavailable\" (see reason, side and org), \"unresolved_types\" on a structured reject; with all_items \"archive_not_ready\" / \"archive_unpack_failed\" / \"all_items_not_supported\" / \"archive_empty\"; \"missing_selection\" / \"conflicting_selection\" when items and all_items are both absent or both set.",
+            "description": "\"run_in_progress\" (see run), \"permission_denied\", \"org_unavailable\" (see reason, side and org), \"org_read_only\" (the target org is Read only for AI agents), or saved-config refusals: \"deployment_not_ready\", \"source_expired\" (the metadata loaded from the backup, archive or repository was cleared after 7 days, see message), \"deployment_population_failed\", \"empty_selection\", \"invalid_test_level\", \"saved_config_blocked\", \"reauth_required\", \"invalid_deployment_config\", \"not_found\".",
             "type": "string"
           },
           "message": {
             "type": "string"
-          },
-          "component_count": {
-            "description": "all_items: number of components sent to validation. Can exceed register_archive component_count: an object whose fields are shipped is sent as its own component too.",
-            "type": "number"
-          },
-          "unresolved": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            }
-          },
-          "resolved": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            }
           }
         },
         "additionalProperties": {}
@@ -4713,7 +4702,7 @@
     {
       "name": "execute_deployment",
       "title": "Execute Deployment (Real Deploy)",
-      "description": "Deploy for real: run a full deploy of the CURRENT saved draft to its target org, with saved or passed test/backup settings, overwrites and deletions. It never chooses a previous validation or quick-deploys. Only on an explicit user instruction after confirming the target. Call with dry_run:true first and show the plan, including post-deploy actions. An important org requires confirm_important_target:true after the user confirmed this specific deploy. Uses team deploy permissions or requests approval when the role allows that; state waiting/approval needs an approver in mtdt. Refuses run_in_progress, permission_denied, org_unavailable (the target or source org expired or must be re-authenticated), confirmation_required, unknown_objects_to_backup (an objects_to_backup name the target org does not have), saved-config errors or scheduling_not_supported (full deploys cannot be scheduled). To deploy an explicitly chosen validation package, call execute_quick_deployment with validation_run_id instead. Returns mode full_deploy and the new run; follow get_deployment_run every 15-30 s.",
+      "description": "Deploy for real: run a full deploy of the CURRENT saved draft to its target org, with saved or passed test/backup settings, overwrites and deletions. It never chooses a previous validation or quick-deploys. Only on an explicit user instruction after confirming the target and each deletion with the user. An important org requires confirm_important_target:true after the user confirmed this specific deploy. Call with dry_run:true first and show the plan, including post-deploy actions. Uses team deploy permissions or requests approval when the role allows that; state waiting/approval needs an approver in mtdt. Refuses run_in_progress, permission_denied, org_unavailable (the target or source org expired or must be re-authenticated, or the target org is not visible), org_read_only, confirmation_required, unknown_objects_to_backup (an objects_to_backup name the target org does not have), saved-config errors (including source_expired) or scheduling_not_supported (full deploys cannot be scheduled). To deploy an explicitly chosen validation package, call execute_quick_deployment with validation_run_id instead. Returns mode full_deploy and the new run; follow get_deployment_run with wait_seconds (up to 50), or every 15-30 s without it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4734,8 +4723,20 @@
             ]
           },
           "tests_to_run": {
-            "description": "Comma-separated Apex test class names. Only used when test_option=\"specific\".",
-            "type": "string"
+            "description": "Apex test class names as an array (e.g. [\"AccountTest\", \"OrderTest\"]), or a comma-separated string. Only used when test_option is \"specific\" (including when \"specific\" is already saved on the deployment).",
+            "anyOf": [
+              {
+                "maxItems": 10000,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "backup": {
             "description": "Take the pre-deploy \"Metadata Backup\" so this deploy can be rolled back.",
@@ -4819,7 +4820,7 @@
             "type": "number"
           },
           "would_refuse": {
-            "description": "dry_run: the refusal a real call would return now (run_in_progress, permission_denied, org_unavailable, scheduling_not_supported, unknown_objects_to_backup).",
+            "description": "dry_run: the refusal a real call would return now (see this tool's error codes).",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -4914,7 +4915,7 @@
             "additionalProperties": {}
           },
           "error": {
-            "description": "\"run_in_progress\" (see run), \"permission_denied\", \"org_unavailable\" (see reason, side and org), \"scheduling_not_supported\", \"confirmation_required\" (ask the user, see message), \"unknown_objects_to_backup\" (see unknown_objects), \"objects_to_backup_check_failed\" (the target object list could not be read), or a saved-config reject such as \"deployment_not_ready\" / \"source_expired\" (the metadata loaded from the backup, archive or repository was cleared, see message) / \"empty_selection\".",
+            "description": "\"run_in_progress\" (see run), \"permission_denied\", \"org_unavailable\" (see reason, side and org), \"org_read_only\" (the target org is Read only for AI agents), \"scheduling_not_supported\", \"confirmation_required\" (ask the user, see message), \"unknown_objects_to_backup\" (see unknown_objects), \"objects_to_backup_check_failed\" (the target object list could not be read), or saved-config refusals: \"deployment_not_ready\", \"source_expired\" (the metadata loaded from the backup, archive or repository was cleared after 7 days, see message), \"deployment_population_failed\", \"empty_selection\", \"invalid_test_level\", \"saved_config_blocked\", \"reauth_required\", \"invalid_deployment_config\", \"not_found\".",
             "type": "string"
           },
           "unknown_objects": {
@@ -4941,7 +4942,7 @@
     {
       "name": "execute_quick_deployment",
       "title": "Execute Quick Deployment (Selected Validation)",
-      "description": "Deploy for real: quick-deploy the EXACT package of the explicitly selected validation_run_id, without re-running Apex tests. Requires deployment_id and validation_run_id (an mtdt run_id, not task_id); the server checks ownership and resolves its Salesforce job ID. No latest-validation lookup and no full-deploy fallback. A changed draft or a newer validation does not replace the package you chose. Call with dry_run:true first and show that validation snapshot and quick workflow (its composition lists at most 20 names per list; component_count, deletion_count and partial_selection_count are the full counts); quick deploy does not run saved post-deploy Apex, Git push, record backups or scheduled-job pauses. Metadata rollback backup is attempted from persisted validation artifacts; flow activation uses saved deployment settings at execution, Flow tests and agent publication use validation data. Only on explicit user instruction, after confirming the target and selected validation. Important targets require confirm_important_target:true after the user said yes. Team permissions, approval and active-run gates apply as for execute_deployment; an expired or re-auth target refuses with org_unavailable. An ineligible validation returns validation_not_eligible without creating a task; choose a different action explicitly. scheduled_at can defer this quick deploy within the Salesforce validation lifetime. Follow the returned run with get_deployment_run.",
+      "description": "Deploy for real: quick-deploy the EXACT package of the explicitly selected validation_run_id, without re-running Apex tests. Requires deployment_id and validation_run_id (an mtdt run_id, not task_id); the server checks ownership and resolves its Salesforce job ID. No latest-validation lookup and no full-deploy fallback. A changed draft or a newer validation does not replace the package you chose. Call with dry_run:true first and show that validation snapshot and quick workflow (its composition lists at most 20 names per list; component_count, deletion_count and partial_selection_count are the full counts); quick deploy does not run saved post-deploy Apex, Git push, record backups or scheduled-job pauses. Metadata rollback backup is attempted from persisted validation artifacts; flow activation uses saved deployment settings at execution, Flow tests and agent publication use validation data. Only on an explicit user instruction after confirming the target and each deletion with the user. An important org requires confirm_important_target:true after the user confirmed this specific deploy. Confirm the selected validation too. Team permissions, approval and active-run gates apply as for execute_deployment; an expired, re-auth or not-visible target refuses with org_unavailable, and a Read only target refuses with org_read_only. An ineligible validation returns validation_not_eligible without creating a task; choose a different action explicitly. scheduled_at can defer this quick deploy within the Salesforce validation lifetime. Follow the returned run with get_deployment_run and wait_seconds (up to 50).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -5028,7 +5029,7 @@
             "type": "number"
           },
           "would_refuse": {
-            "description": "dry_run: the refusal a real call would return now (run_in_progress, permission_denied, org_unavailable, scheduling_not_supported, unknown_objects_to_backup).",
+            "description": "dry_run: the refusal a real call would return now (see this tool's error codes).",
             "type": "object",
             "propertyNames": {
               "type": "string"
@@ -5110,6 +5111,7 @@
             "type": "boolean"
           },
           "error": {
+            "description": "\"run_in_progress\" (see run), \"permission_denied\", \"org_unavailable\" (see reason, side and org), \"org_read_only\" (the target org is Read only for AI agents), \"validation_required\", \"validation_not_eligible\" (see validation_run_id), \"confirmation_required\" (ask the user, see message), or \"not_found\".",
             "type": "string"
           },
           "message": {

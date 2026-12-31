@@ -49,6 +49,8 @@ To see what reached it, call `get_org_deploy_log` for the target with `from` set
 validation's date, and `get_org_setup_changes` with `made_by: "manual"` for Setup changes made by
 hand.
 
+- `validation_required`: no `validation_run_id` was passed. Take it from `get_deployment_run` for the
+  validation the user chose; none is picked automatically.
 - `run_in_progress`: a run of this deployment is still queued, running, finishing or waiting.
   Follow `run` with `get_deployment_run`; a run waiting for approval needs a person in mtdt.
 - `permission_denied`: you can neither deploy to this target directly nor request approval. Ask
@@ -105,8 +107,9 @@ concurrent edits are not detected or rejected.
 - `update_deployment` refusals change nothing: `nothing_to_change` (pass at least one field),
   `conflicting_changes` (the same component or Work Item on both the add and remove side),
   `invalid_test_level` (`tests_to_run` without `test_option: "specific"`, or `"specific"` with no
-  tests). A `hint` saying Work Item link changes failed means everything else WAS saved: retry only
-  the ids in `changes.work_items.failed`.
+  tests), `description_from_ticket` (the deployment was created from a tracker ticket: change the
+  description in that ticket). A `hint` saying Work Item link changes failed means everything else
+  WAS saved: retry only the ids in `changes.work_items.failed`.
 - `deployment_not_ready`: the archive selection is still being populated. Call
   `get_deployment` with `wait_seconds` (up to 50) until `ready` is `true`, then retry.
 - `deployment_population_failed`: read `source.task.error` in `get_deployment` and fix the
@@ -118,6 +121,8 @@ concurrent edits are not detected or rejected.
   MTDT before editing its selection; the tools leave the saved deletion intact.
 - `saved_config_blocked`: the same partial-selection checks used by the UI found a blocker.
   Read `blockers` and resolve the affected partial selection in MTDT before retrying.
+- `invalid_deployment_config`: the saved configuration or selection of the deployment is damaged.
+  Ask the user to review the deployment in the mtdt web app; retrying does not help.
 - `permission_denied` mentioning `metadata_deploys.edit`: the user's role cannot edit the draft.
   Ask a team administrator to grant the appropriate permission; do not switch credentials.
 
@@ -179,9 +184,14 @@ concurrent edits are not detected or rejected.
 
 ## Auth / access
 
-- **"MFA required" at connect time**: sign in again and complete the second factor in the
-  browser. If sign-in never asks for it, ask the mtdt administrator to enable the MFA step for
-  the account. Do not work around the team's MFA policy by switching to an unprotected account.
+- **"MFA required" at connect time, or `mfa_required` from a tool**: the sign-in did not include the
+  one-time code. A retry gives the same answer. Ask the user to disconnect mtdt in their AI client,
+  connect it again and enter the code in the browser. If sign-in never asks for it, the mtdt
+  administrator has to enable the MFA step for the account. Do not work around the team's MFA
+  policy by switching to an unprotected account.
+- **`skipped_teams` in a list**: these teams require MFA and are missing from the list; the user's
+  other teams work as usual. Tell the user which team was skipped, do not report its orgs or
+  deployments as nonexistent.
 - **Permission errors on deploy actions**: the user's mtdt role may lack direct-deploy on that
   target — mtdt then forces an approval request; that is policy, not a bug.
 - **`reauth_required: true` on an org** (in `list_orgs`): the Salesforce connection needs
@@ -189,6 +199,9 @@ concurrent edits are not detected or rejected.
 - **`expired: true` on an org** (in `list_orgs`), or `org_unavailable` with `reason: "expired"`
   from a validate or deploy: the scratch org is past its expiration date and cannot be used
   again. Validate and deploy refuse before creating a run; use a deployment with another org.
+- **`org_unavailable` with `reason: "not_visible"`** from a validate or deploy: the target org is
+  not visible to your team (it may have been removed or moved to another team). Validate and deploy
+  refuse before creating a run; use a deployment with a visible target org.
 - **`org_read_only`** from a validate or deploy: the user or a team admin set AI agents to Read only
   for the target org. Do not retry; the user validates and deploys it in mtdt, or changes the
   level in Profile → MCP (a team admin: Team Settings → MCP).
@@ -252,8 +265,8 @@ user per hour.
   `promote_work_item` with `dry_run: true` again and review the new donors/carriers or group version before
   creating. Do not blindly substitute the new fingerprint and retry.
 - `not_ready` / `nothing_reached_env`: inspect pending deployments and surviving deliveries into
-  the source environment. Validation alone does not count as delivery. A green board marker can
-  survive rollback while promotion correctly refuses to use that run.
+  the source environment. Validation alone does not count as delivery, and neither does a
+  delivery that a later successful rollback of the same deployment took back.
 - `no_next_environment`: this is the last environment in the project chain.
 - `stack_member`: promote through the group's master. Group creation requires the dry run's
   `stack_version`, full mode and no supersede; do not detach participants as a workaround.

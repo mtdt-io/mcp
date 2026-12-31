@@ -47,13 +47,14 @@ For status questions, use this read-only route without creating or running a dep
    card in full: tracker reference, active group/master context and delivery history. Add
    `project_id` only when it answers `ambiguous_work_item` (the key exists in several projects).
 
-Report `delivery.reached_environment` as confirmed historical delivery. `current_environment`
+Report `delivery.reached_environment` as confirmed delivery that still stands. `current_environment`
 may instead be the start working environment when nothing has reached an environment yet; it is
 null for an undelivered card when the project has several start environments.
 `bring_in` lists environments the card was delivered past but is not in (and was not dismissed
 for): it still has to be brought into them.
-`validated_into` is checked, not deployed. Rollback keeps the UI's historical presence and adds a
-`rolledBack` marker; it does not prove that the package survives or can be promoted. `next_environment`
+`validated_into` is checked, not deployed. A successful rollback takes back the earlier deliveries of
+that deployment: the card returns to the environment its other deliveries put it in, and `rolled_back`
+marks an environment where none is left. A failed rollback changes nothing. `next_environment`
 and `readiness_hint` are informative; they do not authorize promotion. Linked deployments and their
 latest run/validation outcomes appear in `delivery.deployments`.
 
@@ -307,9 +308,10 @@ and documents). The same call can set the test level, caption, description and W
   `execute_deployment` that gets no `test_option` — the same setting as the Test Level control in
   the web app. `"relevant"` clears the saved test list; `"specific"` needs `tests_to_run`.
 - Everything is checked before one save, so a refusal (`nothing_to_change`, `conflicting_changes`,
-  `invalid_test_level`, `permission_denied`, `out_of_scope`, `identity_collision`, …) changes
-  nothing. `out_of_scope`: the deployment scope excludes the names in `excluded`. `identity_collision`:
-  the component is already selected under another spelling (`conflicts`); remove that one first only
+  `invalid_test_level`, `permission_denied`, `out_of_scope`, `identity_collision`,
+  `description_from_ticket`, …) changes nothing. `description_from_ticket`: the deployment was created
+  from a tracker ticket, so its description is edited in that ticket. `out_of_scope`: the deployment
+  scope excludes the names in `excluded`. `identity_collision`: the component is already selected under another spelling (`conflicts`); remove that one first only
   if the user meant to replace it. Component edits need the source ready (`deployment_not_ready`);
   caption, description, test level and links work while it loads. The answer is the
   `get_deployment` card plus `changes`; `changed:false` means nothing differed.
@@ -359,13 +361,13 @@ an empty one answers `empty_selection`, and a source still loading answers `depl
   `missing` or `add_with`. `required` counts both; `depth: "fast"`
   leaves the marks out because they query the target org.
 - `target_conflicts` — components changed, deleted or created on the target since mtdt read them.
-  A deploy would overwrite them: treat a conflict as a stop-and-ask. `not_verifiable` says what
-  could not be compared and why.
+  A deploy would overwrite them: treat a conflict as a stop-and-ask.
 - `tests` — the Apex tests that cover the selection. `save_with` is the `update_deployment` call
   that saves them as the test level, or pass them to a single validation as `test_option: "specific"`.
 
 Everything is **advisory** — nothing blocks a deploy — but report warnings, missing dependencies
-(required ones first) and conflicts to the user BEFORE validating. `summary` counts each part. `depth: "fast"` skips
+(required ones first) and conflicts to the user BEFORE validating. `summary` counts completed parts
+(counters are omitted for failed, timed-out or skipped parts so they never read as `0`). `depth: "fast"` skips
 the parts that query the target org; `checks: [...]` runs a subset. Dependencies identical on the
 target are left out; `dependencies.pending_total` counts the ones still being compared with the
 target, which are not in `missing` or `add_with` yet. Parts that are not finished (the time budget
@@ -406,14 +408,16 @@ execution settings as the actual launch. For example, a validation with specific
   `items`, `all_items`, `selected_items` or a replacement `config` at launch.
 - Saved execution settings are used unless explicitly overridden for this run. If no saved test
   level exists, validation defaults to `local`. To make quick-deploy possible, use a level that
-  **runs tests** (`"local"`, or `"specific"` + `tests_to_run`). Pass `backup: true` for risky
+  **runs tests** (`"local"`, or `"specific"` + `tests_to_run`, which accepts an array of class names
+  or a comma-separated string). Pass `backup: true` for risky
   deploys (pre-deploy snapshot → rollback). These options do not rewrite the saved config.
 - `empty_selection` means nothing is saved yet: browse, add components, inspect, then retry.
   `run_in_progress` means a run of this deployment is still queued, running, finishing or
   waiting: follow `run` with `get_deployment_run` instead of starting another one.
-  `org_unavailable` means the target or source org (`side`) expired or must be re-authenticated
-  (`reason`): nothing was created. Re-authentication happens in the mtdt web app; an expired org
-  cannot come back, so use a deployment with another org.
+  `org_unavailable` means the target or source org (`side`) expired or must be re-authenticated, or
+  the target org is not visible to your team (`reason`: `"expired"`, `"reauth_required"` or
+  `"not_visible"`): nothing was created. Re-authentication happens in the mtdt web app; an expired
+  or non-visible org cannot be used, so use a deployment with another org.
   `deployment_not_ready` means archive selection is still populating: wait until `get_deployment` reports `ready`.
   `source_expired` means the metadata loaded from the backup, archive or repository was cleared after
   7 days: waiting does not help, the user loads it again in the mtdt web app (see section 2).
@@ -430,7 +434,8 @@ execution settings as the actual launch. For example, a validation with specific
 
 ## 6. Choose the deployment explicitly
 
-- Only on an **explicit user instruction**, after confirming the target and package with the user.
+- Only on an **explicit user instruction**, after confirming with the user the target, each deletion
+  and, for a quick deploy, the selected validation.
   Call the chosen tool with `dry_run: true` first and show its plan.
 - **Full deployment of the current saved draft:** `execute_deployment({deployment_id})`.
   It always uses the saved composition, raw overrides, deletions and saved or passed test and backup
@@ -438,7 +443,8 @@ execution settings as the actual launch. For example, a validation with specific
 - **Exact package of a selected validation:**
   `execute_quick_deployment({deployment_id, validation_run_id})`. Use the validation's mtdt `run_id`
   from `validate_deployment` / `get_deployment_run`, not `task_id` or the SF job ID. The server checks
-  that it belongs to this deployment and resolves its SF ID. It never picks the latest validation.
+  that it belongs to this deployment and resolves its SF ID. It never picks the latest validation;
+  without an ID it answers `validation_required`.
   A changed draft or newer validation does not change the chosen package.
 - A quick-deploy dry run describes the chosen validation snapshot. It does not promise full-workflow
   post-deploy Apex, Git push, record backup or scheduled-job pauses. Metadata rollback backup is

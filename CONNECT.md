@@ -14,7 +14,9 @@ no tokens to copy.**
 Requirements:
 
 - An mtdt.io account with at least one connected Salesforce org.
-- If your account or team requires MFA, complete the second factor during browser sign-in.
+- If your account or team requires MFA, enter the one-time code during browser sign-in. Without it a
+  team that requires MFA stays closed, while your other teams work. To add the code later, disconnect
+  mtdt in your AI client and connect it again.
 - On the consent screen you grant **View** (`mtdt:read`) and optionally **Run** (`mtdt:deploy`)
   privileges. Deploy-capable tools refuse without the Run scope, and always respect your team's
   mtdt roles — approval-gated targets stay approval-gated.
